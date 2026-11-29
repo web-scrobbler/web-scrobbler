@@ -2511,7 +2511,7 @@ export default <ConnectorMeta[]>[
 	},
 	{
 		label: 'SoundScout',
-		matches: ['*://www.soundscout.com/player/*'],
+		matches: ['*://soundscout.com/player/*', '*://www.soundscout.com/player/*'],
 		js: 'soundscout.js',
 		id: 'soundscout',
 	},
