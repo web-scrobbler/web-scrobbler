@@ -39,7 +39,8 @@ if ('cleanup' in window && typeof window.cleanup === 'function') {
 					getType: () => string;
 				};
 			};
-			_impl: { _currentAudioEl?: { currentTime: string } };
+			_impl?: { _currentAudioEl?: { currentTime: number } };
+			getCurrentProgressTime?: () => number;
 			isPlaying: () => boolean;
 			subscribers: {
 				et: string;
@@ -56,8 +57,11 @@ if ('cleanup' in window && typeof window.cleanup === 'function') {
 			return;
 		}
 
-		const currentTime = (window as unknown as Window).ap._impl
-			._currentAudioEl?.currentTime;
+		const currentTime =
+			ctx._impl?._currentAudioEl?.currentTime ??
+			(typeof ctx.getCurrentProgressTime === 'function'
+				? ctx.getCurrentProgressTime() / 1000
+				: undefined);
 
 		/*
 		 * VK player sets current time equal to song duration on startup.
@@ -65,7 +69,7 @@ if ('cleanup' in window && typeof window.cleanup === 'function') {
 		 * beginning, and repeat the song. Ignore this stage to avoid
 		 * this behavior.
 		 */
-		if (currentTime === audioObject[INFO_DURATION]) {
+		if (currentTime === Number(audioObject[INFO_DURATION])) {
 			return;
 		}
 		const trackArt = extractTrackArt(audioObject[INFO_TRACK_ARTS]);
