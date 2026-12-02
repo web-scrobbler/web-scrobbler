@@ -69,7 +69,7 @@ if ('cleanup' in window && typeof window.cleanup === 'function') {
 		 * beginning, and repeat the song. Ignore this stage to avoid
 		 * this behavior.
 		 */
-		if (currentTime === Number(audioObject[INFO_DURATION])) {
+		if (currentTime === Number(audioObject.at(INFO_DURATION))) {
 			return;
 		}
 		const trackArt = extractTrackArt(audioObject[INFO_TRACK_ARTS]);
