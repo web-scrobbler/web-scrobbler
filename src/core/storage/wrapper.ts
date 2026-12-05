@@ -30,6 +30,7 @@ import type connectors from '@/core/connectors';
 import type { RegexEdit } from '@/util/regex';
 import { ServiceCallResult } from '../object/service-call-result';
 import { debugLog } from '../util/debug';
+import type { TealSession } from '@/core/scrobbler/teal/teal.types';
 
 export interface CustomPatterns {
 	[connectorId: string]: string[];
@@ -62,6 +63,10 @@ export type WebhookModel = {
 	}[];
 };
 
+export interface TealModel extends Properties {
+	token?: TealSession;
+}
+
 export type ArrayProperty = {
 	applicationName: string;
 	userApiUrl: string;
@@ -76,6 +81,7 @@ export interface ScrobblerModels {
 	Maloja?: Properties;
 	Webhook?: WebhookModel;
 	Pleroma?: Properties;
+	TealFM?: TealModel;
 }
 
 export interface ManagerTab {
