@@ -63,6 +63,18 @@ const scrobblerPropertiesMap = {
 			placeholder: 'accountsUserTokenPlaceholder',
 		},
 	},
+	'Teal.fm': {
+		userApiUrl: {
+			type: 'text',
+			title: 'accountsHandleOrDid',
+			placeholder: 'accountsHandleOrDidPlaceholder',
+		},
+		userToken: {
+			type: 'password',
+			title: 'accountsAppPassword',
+			placeholder: 'accountsAppPasswordPlaceholder',
+		},
+	},
 };
 
 /**
@@ -96,6 +108,7 @@ export default function Accounts() {
 			<ScrobblerDisplay label="Maloja" />
 			<ScrobblerDisplay label="Webhook" />
 			<ScrobblerDisplay label="Pleroma" />
+			<ScrobblerDisplay label="Teal.fm" />
 		</>
 	);
 }
