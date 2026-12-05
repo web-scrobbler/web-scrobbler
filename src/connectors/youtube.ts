@@ -199,6 +199,13 @@ Connector.scrobblingDisallowedReason = () => {
 		return 'IsAd';
 	}
 
+	if (
+		window.location.pathname !== '/watch' &&
+		!document.querySelector('ytd-miniplayer[active]')
+	) {
+		return 'Other';
+	}
+
 	// Workaround to prevent scrobbling the video opened in a background tab.
 	if (!isVideoStartedPlaying()) {
 		return 'Other';
