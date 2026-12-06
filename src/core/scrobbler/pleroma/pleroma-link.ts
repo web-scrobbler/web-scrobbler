@@ -7,18 +7,6 @@ const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 const TIDAL_ID = /^\d+$/;
 
 /**
- * Builders of a track's address from its unique ID, keyed by connector ID.
- * Only for connectors whose origin URL is the page being browsed rather than
- * the track playing; each returns null when the ID is not the expected shape.
- */
-const LINK_BUILDERS: Record<string, (id: string) => string | null> = {
-	'youtube-music': (id) =>
-		YOUTUBE_ID.test(id) ? `https://music.youtube.com/watch?v=${id}` : null,
-	tidal: (id) =>
-		TIDAL_ID.test(id) ? `https://tidal.com/browse/track/${id}` : null,
-};
-
-/**
  * Get the address of what played, for Pleroma's `external_link`.
  *
  * Prefers an address built from the connector's track ID, then the
@@ -28,17 +16,42 @@ const LINK_BUILDERS: Record<string, (id: string) => string | null> = {
  * @returns An http(s) address, or null when there is none
  */
 export function getExternalLink(song: BaseSong): string | null {
-	const id = song.getUniqueId();
-	const build = LINK_BUILDERS[song.connector.id] as
-		| ((id: string) => string | null)
-		| undefined;
-	const built = id && build ? build(id) : null;
-
 	return (
-		built ??
+		buildTrackLink(song.connector.id, song.getUniqueId()) ??
 		toWebLink(song.getOriginUrl()) ??
 		toWebLink(song.metadata.trackUrl)
 	);
+}
+
+/**
+ * Build a track's address from its unique ID, for connectors whose origin URL
+ * is the page being browsed rather than the track playing.
+ *
+ * @param connectorId - ID of the connector that played the track
+ * @param id - Unique ID the connector gave the track
+ * @returns The track's address, or null when the connector has no builder or
+ * the ID is not the expected shape
+ */
+function buildTrackLink(
+	connectorId: string,
+	id: string | null | undefined,
+): string | null {
+	if (!id) {
+		return null;
+	}
+
+	switch (connectorId) {
+		case 'youtube-music':
+			return YOUTUBE_ID.test(id)
+				? `https://music.youtube.com/watch?v=${id}`
+				: null;
+		case 'tidal':
+			return TIDAL_ID.test(id)
+				? `https://tidal.com/browse/track/${id}`
+				: null;
+		default:
+			return null;
+	}
 }
 
 /**
