@@ -9,6 +9,7 @@ import type {
 	PleromaTrackMetadata,
 	PleromaUser,
 } from '@/core/scrobbler/pleroma/pleroma.types';
+import { getExternalLink } from '@/core/scrobbler/pleroma/pleroma-link';
 
 /**
  * Module for communication with Pleroma
@@ -165,8 +166,12 @@ export default class PleromaScrobbler extends BaseScrobbler<'Pleroma'> {
 			artist: song.getArtist() ?? '',
 			title: song.getTrack() ?? '',
 			length: song.getDuration(),
-			url: song.parsed.originUrl ?? '',
 		};
+
+		const externalLink = getExternalLink(song);
+		if (externalLink) {
+			trackMeta.external_link = externalLink;
+		}
 
 		const album = song.getAlbum();
 		if (album) {
