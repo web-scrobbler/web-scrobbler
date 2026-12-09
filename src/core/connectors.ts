@@ -2581,4 +2581,13 @@ export default <ConnectorMeta[]>[
 		js: 'luxuriamusic.js',
 		id: 'luxuriamusic',
 	},
+	{
+		label: 'La Patate Douce',
+		matches: [
+			'*://www.lapatatedouceradio.com/*',
+			'*://lapatatedouceradio.com/*',
+		],
+		js: 'lapatatedouceradio.js',
+		id: 'lapatatedouceradio',
+	},
 ];
