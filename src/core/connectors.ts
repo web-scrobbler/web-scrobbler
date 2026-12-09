@@ -2545,4 +2545,13 @@ export default <ConnectorMeta[]>[
 		js: 'ardsounds.js',
 		id: 'ardsounds',
 	},
+	{
+		label: 'La Patate Douce',
+		matches: [
+			'*://www.lapatatedouceradio.com/*',
+			'*://lapatatedouceradio.com/*',
+		],
+		js: 'lapatatedouceradio.js',
+		id: 'lapatatedouceradio',
+	},
 ];
