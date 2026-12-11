@@ -61,7 +61,7 @@
     "eslint-plugin-solid": "0.14.5",
     "eslint-plugin-tsdoc": "0.5.2",
     "fs-extra": "11.3.2",
-    "glob": "11.1.0",
+    "glob": "14.0.6",
     "husky": "^9.1.7",
     "madge": "^8.0.0",
     "npm-run-all": "^4.1.5",
