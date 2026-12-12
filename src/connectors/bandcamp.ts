@@ -143,24 +143,63 @@ function initPropertiesForDiscoverPlayer() {
 	bandcampFilter = bandcampFilter.extend(
 		MetadataFilter.createFilter({
 			artist: [removeByPrefix],
-			album: [removeFromPrefix],
 			albumArtist: [removeByPrefix],
 		}),
 	);
 
-	Connector.playerSelector = '.player-bar';
-	Connector.artistSelector = '.artist-name';
-	Connector.albumArtistSelector = '.artist-name';
-	Connector.trackSelector = '.title-text strong';
-	Connector.durationSelector = '.track-progress span:nth-child(2)';
-	Connector.currentTimeSelector = '.track-progress span:nth-child(1)';
+	const playerBar = '.player-bar';
 
-	// These properties are only available on the sidebar, not the player bar
-	Connector.albumSelector = '.album-title';
-	Connector.trackArtSelector = '.cover'; // high res only on sidebar
+	// Bandcamp fills MediaMetadata for any playback source; selectors below are used as fallback
+	Connector.useMediaSessionApi();
 
-	Connector.isPlaying = () => {
-		return Util.hasElementClass('.track-title', 'currently-playing');
+	Connector.playerSelector = playerBar;
+	Connector.artistSelector = `${playerBar} .artist-name`;
+	Connector.albumArtistSelector = `${playerBar} .artist-name`;
+	Connector.trackSelector = `${playerBar} .title-text strong`;
+	// Progress is not rendered in the player bar on narrow windows
+	Connector.currentTimeSelector = `${playerBar} .track-progress span:first-of-type`;
+	Connector.durationSelector = `${playerBar} .track-progress span:last-of-type`;
+
+	Connector.isPlaying = () =>
+		document
+			.querySelector(`${playerBar} .play-pause-button`)
+			?.getAttribute('aria-label') === 'Pause';
+
+	// player bar doesn't show an album, so take it from the results card via artwork ID
+	Connector.getAlbum = () => {
+		const artId = getArtId(
+			Util.extractImageUrlFromSelectors(`${playerBar} .track-meta img`),
+		);
+		const cards = [...document.querySelectorAll('.tralbum-card')];
+		const card =
+			cards.find(
+				(card) =>
+					artId !== null &&
+					getArtId(
+						card.querySelector<HTMLImageElement>('img')?.src,
+					) === artId,
+			) ??
+			// use card with "Pause" button as fallback
+			cards.find((card) =>
+				card.querySelector('.play-slot [aria-label="Pause"]'),
+			);
+
+		const link = card?.querySelector('a.stretch-link');
+		// Standalone tracks don't belong to an album
+		if (!link || link.getAttribute('href')?.includes('/track/')) {
+			return null;
+		}
+
+		return card?.querySelector('.title')?.textContent ?? null;
+	};
+
+	// Player bar only has a small thumbnail, request a larger version
+	Connector.getTrackArt = () => {
+		const thumbnail = Util.extractImageUrlFromSelectors(
+			`${playerBar} .track-meta img`,
+		);
+
+		return thumbnail?.replace(/_\d+(\.\w+)$/, '_5$1') ?? null;
 	};
 }
 
@@ -462,8 +501,13 @@ function removeByPrefix(text: string) {
 	return text.replace('by ', '');
 }
 
-function removeFromPrefix(text: string) {
-	return text.replace('from ', '');
+/**
+ * Get the artwork id from a Bandcamp image URL, which is shared between
+ * all sizes of the same image.
+ * Example: https://f4.bcbits.com/img/a0880620051_2.jpg -> a0880620051
+ */
+function getArtId(url: string | null | undefined) {
+	return url?.match(/\/(a\d+)_\d+\.\w+$/)?.[1] ?? null;
 }
 
 function removePreOrderSuffix(text: string) {
