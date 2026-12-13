@@ -2575,4 +2575,10 @@ export default <ConnectorMeta[]>[
 		js: 'radio10.js',
 		id: 'radio10',
 	},
+	{
+		label: 'LuxuriaMusic',
+		matches: ['*://luxuriamusic.com/*', '*://www.luxuriamusic.com/*'],
+		js: 'luxuriamusic.js',
+		id: 'luxuriamusic',
+	},
 ];
