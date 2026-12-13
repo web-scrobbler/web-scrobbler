@@ -643,10 +643,7 @@ export default <ConnectorMeta[]>[
 	},
 	{
 		label: 'anime(bits)',
-		matches: [
-			'*://radio.animebits.moe/',
-			'*://radio.animebits.moe/player/*',
-		],
+		matches: ['*://radio.animebits.moe/', '*://radio.animebits.moe/player/*'],
 		js: 'animebits.js',
 		id: 'animebits',
 	},
@@ -669,10 +666,7 @@ export default <ConnectorMeta[]>[
 	},
 	{
 		label: 'Rayo',
-		matches: [
-			'*://hellorayo.co.uk/*/play/*',
-			'*://hellorayo.co.uk/*/player/*',
-		],
+		matches: ['*://hellorayo.co.uk/*/play/*', '*://hellorayo.co.uk/*/player/*'],
 		js: 'planetradio.js',
 		id: 'planetradio',
 	},
