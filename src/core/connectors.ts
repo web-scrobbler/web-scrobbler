@@ -2545,4 +2545,10 @@ export default <ConnectorMeta[]>[
 		js: 'ardsounds.js',
 		id: 'ardsounds',
 	},
+	{
+		label: 'Creamradio',
+		matches: ['*://creamradio.nl/*', '*://www.creamradio.nl/*'],
+		js: 'creamradio.js',
+		id: 'creamradio',
+	},
 ];
