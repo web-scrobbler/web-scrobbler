@@ -2545,4 +2545,10 @@ export default <ConnectorMeta[]>[
 		js: 'ardsounds.js',
 		id: 'ardsounds',
 	},
+	{
+		label: 'STVR',
+		matches: ['*://*.stvr.sk/player*', '*://*.rtvs.sk/player*'],
+		js: 'stvr.js',
+		id: 'stvr',
+	},
 ];
