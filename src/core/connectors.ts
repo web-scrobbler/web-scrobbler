@@ -2602,4 +2602,40 @@ export default <ConnectorMeta[]>[
 		js: 'lapatatedouceradio.js',
 		id: 'lapatatedouceradio',
 	},
+	{
+		label: 'Pristinestreaming',
+		matches: [
+			'*://pristinestreaming.com/*',
+			'*://*.pristinestreaming.com/*',
+		],
+		js: 'pristinestreaming.js',
+		id: 'pristinestreaming',
+	},
+	{
+		label: 'ROVR',
+		matches: [
+			'*://*.rovr.live/*',
+			'*://rovr.live/*',
+		],
+		js: 'rovr.js',
+		id: 'rovr',
+	},
+	{
+		label: 'YourClassical',
+		matches: [
+			'*://www.yourclassical.org/*',
+			'*://yourclassical.org/*',
+		],
+		js: 'yourclassical.js',
+		id: 'yourclassical',
+	},
+	{
+		label: 'Zabrijradio',
+		matches: [
+			'*://zabrijradio.org/*',
+			'*://*.zabrijradio.org/*',
+		],
+		js: 'zabrijradio.js',
+		id: 'zabrijradio',
+	},
 ];
