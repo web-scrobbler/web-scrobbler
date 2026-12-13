@@ -8,6 +8,9 @@ on:
       - unlabeled
       - synchronize
 
+permissions:
+  pull-requests: read
+
 jobs:
   pr_labels:
     name: Verify
