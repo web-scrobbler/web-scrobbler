@@ -11,8 +11,7 @@ if (isTrackPage) {
 }
 
 function setupAlbumPage() {
-	Connector.trackSelector =
-		'#songlist > tbody > tr.plSel > .clickable-row a';
+	Connector.trackSelector = '#songlist > tbody > tr.plSel > .clickable-row a';
 
 	Connector.isPlaying = () =>
 		document.querySelectorAll(
