@@ -2546,6 +2546,12 @@ export default <ConnectorMeta[]>[
 		id: 'ardsounds',
 	},
 	{
+		label: 'You',
+		matches: ['*://you.radio/*', '*://*.you.radio/*'],
+		js: 'you.js',
+		id: 'you',
+	},
+	{
 		label: 'STVR',
 		matches: ['*://*.stvr.sk/player*', '*://*.rtvs.sk/player*'],
 		js: 'stvr.js',
