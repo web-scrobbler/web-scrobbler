@@ -26,28 +26,22 @@ Connector.trackArtSelector = `${MINI_PLAYER} img`;
 // Channel placeholders are served from /stock/, real covers from xdevel.
 Connector.isTrackArtDefault = (url) => url?.includes('/stock/');
 
-Connector.getAlbum = () => {
-	// The radio page shows "album · year" for the selected channel; use it
-	// only if that channel is the one playing in the mini player.
-	const pageTitle = Util.getTextFromSelectors(
-		'[data-testid="radio-track-title"]',
-	);
-	if (!pageTitle || pageTitle !== Util.getTextFromSelectors(TITLE)) {
-		return null;
-	}
-	const album = Util.getTextFromSelectors(
-		'[data-testid="radio-track-album"]',
-	);
-	return album?.replace(/(?:^|\s·\s)\d{4}$/, '') || null;
-};
-
 // The toggle's aria-label is hard-coded Italian on every language version
-// of the site, so check the icon instead.
-Connector.isPlaying = () =>
-	document.querySelector(
-		`${MINI_PLAYER} [data-testid="mini-toggle"] .lucide-pause`,
-	) !== null;
+// of the site, so detect play state from its icon instead.
+Connector.pauseButtonSelector = `${MINI_PLAYER} [data-testid="mini-toggle"] .lucide-pause`;
 
-// Podcasts share the mini player; only live radio shows the shimmer.
+// Starting a channel from the header or the channel menu first fills the mini
+// player with placeholder metadata (with a /stock/ cover) from /api/radio,
+// until the site's /now poll replaces it. Ignore the page until then.
+Connector.isStateChangeAllowed = () =>
+	!(
+		Util.isElementVisible(LIVE_INDICATOR) &&
+		Util.getAttrFromSelectors(`${MINI_PLAYER} img`, 'src')?.includes(
+			'/stock/',
+		)
+	);
+
+// Podcasts and article read-outs share the mini player; only live radio
+// shows the shimmer.
 Connector.scrobblingDisallowedReason = () =>
-	document.querySelector(LIVE_INDICATOR) ? null : 'Other';
+	Util.isElementVisible(LIVE_INDICATOR) ? null : 'FilteredTag';
