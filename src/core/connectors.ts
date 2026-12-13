@@ -2545,4 +2545,10 @@ export default <ConnectorMeta[]>[
 		js: 'ardsounds.js',
 		id: 'ardsounds',
 	},
+	{
+		label: 'Rova',
+		matches: ['*://*.rova.nz/*', '*://rova.nz/*'],
+		js: 'rova.js',
+		id: 'rova',
+	},
 ];
