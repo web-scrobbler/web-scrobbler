@@ -2545,4 +2545,32 @@ export default <ConnectorMeta[]>[
 		js: 'ardsounds.js',
 		id: 'ardsounds',
 	},
+	{
+		label: 'NHAM',
+		matches: [
+			'*://nham.co.uk/*',
+			'*://*.nham.co.uk/*',
+			'*://azura.theindiebeat.fm/public/nham*',
+		],
+		js: 'nham.js',
+		id: 'nham',
+	},
+	{
+		label: 'BADRADIO',
+		matches: ['*://badradio.nz/*', '*://www.badradio.nz/*'],
+		js: 'badradio.js',
+		id: 'badradio',
+	},
+	{
+		label: 'CORE RADIO',
+		matches: ['*://coreradio.online/*'],
+		js: 'coreradio.js',
+		id: 'coreradio',
+	},
+	{
+		label: 'You',
+		matches: ['*://you.radio/*', '*://*.you.radio/*'],
+		js: 'you.js',
+		id: 'you',
+	},
 ];
