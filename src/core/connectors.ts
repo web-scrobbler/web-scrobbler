@@ -2602,4 +2602,13 @@ export default <ConnectorMeta[]>[
 		js: 'lapatatedouceradio.js',
 		id: 'lapatatedouceradio',
 	},
+	{
+		label: 'Lemellotron',
+		matches: [
+			'*://lemellotron.com/*',
+			'*://*.lemellotron.com/*',
+		],
+		js: 'lemellotron.js',
+		id: 'lemellotron',
+	},
 ];
