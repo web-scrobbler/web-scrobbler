@@ -2590,4 +2590,15 @@ export default <ConnectorMeta[]>[
 		js: 'lapatatedouceradio.js',
 		id: 'lapatatedouceradio',
 	},
+	{
+		label: 'LifeGate Radio',
+		matches: [
+			'*://www.lifegate.com/*',
+			'*://lifegate.com/*',
+			'*://www.lifegate.it/*',
+			'*://lifegate.it/*',
+		],
+		js: 'lifegate.js',
+		id: 'lifegate',
+	},
 ];
