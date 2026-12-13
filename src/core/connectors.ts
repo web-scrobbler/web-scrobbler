@@ -2563,4 +2563,10 @@ export default <ConnectorMeta[]>[
 		js: 'skyradio.js',
 		id: 'skyradio',
 	},
+	{
+		label: 'NPO Radio 2',
+		matches: ['*://www.nporadio2.nl/*'],
+		js: 'nporadio2.js',
+		id: 'nporadio2',
+	},
 ];
