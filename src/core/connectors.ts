@@ -2545,4 +2545,10 @@ export default <ConnectorMeta[]>[
 		js: 'ardsounds.js',
 		id: 'ardsounds',
 	},
+	{
+		label: 'Accueil - Radio Tempête',
+		matches: ['*://radiotempete.com/*', '*://*.radiotempete.com/*'],
+		js: 'radiotempete.js',
+		id: 'radiotempete',
+	},
 ];
