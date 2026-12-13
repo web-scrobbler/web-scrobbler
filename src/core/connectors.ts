@@ -2602,4 +2602,13 @@ export default <ConnectorMeta[]>[
 		js: 'lapatatedouceradio.js',
 		id: 'lapatatedouceradio',
 	},
+	{
+		label: 'Radio',
+		matches: [
+			'*://nham.co.uk/*',
+			'*://*.nham.co.uk/*',
+		],
+		js: 'nham.js',
+		id: 'nham',
+	},
 ];
