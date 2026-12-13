@@ -2602,4 +2602,13 @@ export default <ConnectorMeta[]>[
 		js: 'lapatatedouceradio.js',
 		id: 'lapatatedouceradio',
 	},
+	{
+		label: 'Escuchar Reactor 105.7 FM en vivo',
+		matches: [
+			'*://radio-en-vivo.mx/*',
+			'*://*.radio-en-vivo.mx/*',
+		],
+		js: 'radio-en-vivo.js',
+		id: 'radioenvivo',
+	},
 ];
