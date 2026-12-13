@@ -2557,4 +2557,10 @@ export default <ConnectorMeta[]>[
 		js: 'creamradio.js',
 		id: 'creamradio',
 	},
+	{
+		label: 'Sky Radio',
+		matches: ['*://www.skyradio.nl/*'],
+		js: 'skyradio.js',
+		id: 'skyradio',
+	},
 ];
