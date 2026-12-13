@@ -1,18 +1,16 @@
 name: Release Drafter
 
 on:
-  pull_request_target:
-    types:
-      - closed
+  push:
     branches:
       - master
 
 permissions:
   contents: write
+  pull-requests: read
 
 jobs:
   update_release_draft:
-    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
       - uses: release-drafter/release-drafter@v7
