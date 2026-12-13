@@ -2551,4 +2551,49 @@ export default <ConnectorMeta[]>[
 		js: 'stvr.js',
 		id: 'stvr',
 	},
+	{
+		label: 'Rova',
+		matches: ['*://*.rova.nz/*', '*://rova.nz/*'],
+		js: 'rova.js',
+		id: 'rova',
+	},
+	{
+		label: 'Creamradio',
+		matches: ['*://creamradio.nl/*', '*://www.creamradio.nl/*'],
+		js: 'creamradio.js',
+		id: 'creamradio',
+	},
+	{
+		label: 'Sky Radio',
+		matches: ['*://www.skyradio.nl/*'],
+		js: 'skyradio.js',
+		id: 'skyradio',
+	},
+	{
+		label: 'NPO Radio 2',
+		matches: ['*://www.nporadio2.nl/*'],
+		js: 'nporadio2.js',
+		id: 'nporadio2',
+	},
+	{
+		label: 'Radio 10',
+		matches: ['*://www.radio10.nl/*', '*://radio10.nl/*'],
+		js: 'radio10.js',
+		id: 'radio10',
+	},
+	{
+		label: 'LuxuriaMusic',
+		matches: ['*://luxuriamusic.com/*', '*://www.luxuriamusic.com/*'],
+		js: 'luxuriamusic.js',
+		id: 'luxuriamusic',
+	},
+	{
+		label: 'La Patate Douce',
+		matches: [
+			'*://www.lapatatedouceradio.com/*',
+			'*://lapatatedouceradio.com/*',
+		],
+		js: 'lapatatedouceradio.js',
+		id: 'lapatatedouceradio',
+	},
 ];
