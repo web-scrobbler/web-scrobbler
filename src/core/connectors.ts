@@ -2551,4 +2551,10 @@ export default <ConnectorMeta[]>[
 		js: 'rova.js',
 		id: 'rova',
 	},
+	{
+		label: 'Creamradio',
+		matches: ['*://creamradio.nl/*', '*://www.creamradio.nl/*'],
+		js: 'creamradio.js',
+		id: 'creamradio',
+	},
 ];
