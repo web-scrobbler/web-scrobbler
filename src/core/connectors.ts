@@ -2546,6 +2546,12 @@ export default <ConnectorMeta[]>[
 		id: 'ardsounds',
 	},
 	{
+		label: 'STVR',
+		matches: ['*://*.stvr.sk/player*', '*://*.rtvs.sk/player*'],
+		js: 'stvr.js',
+		id: 'stvr',
+	},
+	{
 		label: 'Rova',
 		matches: ['*://*.rova.nz/*', '*://rova.nz/*'],
 		js: 'rova.js',
