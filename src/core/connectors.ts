@@ -2602,4 +2602,15 @@ export default <ConnectorMeta[]>[
 		js: 'lapatatedouceradio.js',
 		id: 'lapatatedouceradio',
 	},
+	{
+		label: 'Play Radio',
+		matches: [
+			'*://*.playradio.lt/*',
+			'*://playradio.lt/*',
+			'*://*.playradio.top/*',
+			'*://playradio.top/*',
+		],
+		js: 'playradio.js',
+		id: 'playradio',
+	},
 ];
