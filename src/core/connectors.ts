@@ -2546,6 +2546,12 @@ export default <ConnectorMeta[]>[
 		id: 'ardsounds',
 	},
 	{
+		label: 'Rova',
+		matches: ['*://*.rova.nz/*', '*://rova.nz/*'],
+		js: 'rova.js',
+		id: 'rova',
+	},
+	{
 		label: 'Creamradio',
 		matches: ['*://creamradio.nl/*', '*://www.creamradio.nl/*'],
 		js: 'creamradio.js',
