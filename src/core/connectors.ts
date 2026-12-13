@@ -2602,4 +2602,22 @@ export default <ConnectorMeta[]>[
 		js: 'lapatatedouceradio.js',
 		id: 'lapatatedouceradio',
 	},
+	{
+		label: 'ROVR',
+		matches: [
+			'*://*.rovr.live/*',
+			'*://rovr.live/*',
+		],
+		js: 'rovr.js',
+		id: 'rovr',
+	},
+	{
+		label: 'Radio Orbit',
+		matches: [
+			'*://*.radio-orbit.pl/*',
+			'*://radio-orbit.pl/*',
+		],
+		js: 'radio-orbit.js',
+		id: 'radio-orbit',
+	},
 ];
