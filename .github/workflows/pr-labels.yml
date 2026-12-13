@@ -1,7 +1,7 @@
 name: PR Labels
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - labeled
@@ -22,6 +22,7 @@ jobs:
           pull-request-number: '${{ github.event.pull_request.number }}'
           github-token: '${{ secrets.GITHUB_TOKEN }}'
           valid-labels: >-
-            maintenance, fixed, updated, added, skip-changelog,
+            new-feature, core-fix, new-connector, fixed-connector,
+            updated, maintenance, skip-changelog, chore,
             major-change, minor-change, patch-change
           disable-reviews: true
