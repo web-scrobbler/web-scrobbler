@@ -2569,4 +2569,10 @@ export default <ConnectorMeta[]>[
 		js: 'nporadio2.js',
 		id: 'nporadio2',
 	},
+	{
+		label: 'Radio 10',
+		matches: ['*://www.radio10.nl/*', '*://radio10.nl/*'],
+		js: 'radio10.js',
+		id: 'radio10',
+	},
 ];
