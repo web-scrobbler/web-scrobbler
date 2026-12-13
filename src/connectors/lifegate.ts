@@ -16,17 +16,10 @@ const SUBTITLE = `${MINI_PLAYER} [data-testid="mini-title"] + div > span.truncat
 // The mini player is unmounted when closed, so observe the app root instead.
 Connector.playerSelector = '#root';
 
-const isLive = () => document.querySelector(LIVE_INDICATOR) !== null;
+Connector.trackSelector = TITLE;
 
-Connector.getTrack = () => (isLive() ? Util.getTextFromSelectors(TITLE) : null);
-
-Connector.getArtist = () => {
-	if (!isLive()) {
-		return null;
-	}
-	const subtitle = Util.getTextFromSelectors(SUBTITLE);
-	return subtitle?.replace(/^·\s*/, '') || null;
-};
+Connector.getArtist = () =>
+	Util.getTextFromSelectors(SUBTITLE)?.replace(/^·\s*/, '') || null;
 
 Connector.trackArtSelector = `${MINI_PLAYER} img`;
 
@@ -48,8 +41,13 @@ Connector.getAlbum = () => {
 	return album?.replace(/(?:^|\s·\s)\d{4}$/, '') || null;
 };
 
+// The toggle's aria-label is hard-coded Italian on every language version
+// of the site, so check the icon instead.
 Connector.isPlaying = () =>
-	Util.getAttrFromSelectors(
-		`${MINI_PLAYER} [data-testid="mini-toggle"]`,
-		'aria-label',
-	) === 'Pausa';
+	document.querySelector(
+		`${MINI_PLAYER} [data-testid="mini-toggle"] .lucide-pause`,
+	) !== null;
+
+// Podcasts share the mini player; only live radio shows the shimmer.
+Connector.scrobblingDisallowedReason = () =>
+	document.querySelector(LIVE_INDICATOR) ? null : 'Other';
