@@ -63,13 +63,11 @@ const browser = {
 	},
 };
 
-class WebextensionPolyfillMocker {
-	constructor() {
-		vi.mock('webextension-polyfill', () => ({
-			default: browser,
-		}));
-	}
+vi.mock('webextension-polyfill', () => ({
+	default: browser,
+}));
 
+class WebextensionPolyfillMocker {
 	public setUser(): void {
 		browser.storage.local.set({
 			LastFM: {
