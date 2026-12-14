@@ -2605,4 +2605,13 @@ export default <ConnectorMeta[]>[
 		js: 'lapatatedouceradio.js',
 		id: 'lapatatedouceradio',
 	},
+	{
+		label: 'BADRADIO',
+		matches: [
+			'*://*.badradio.nz/*',
+			'*://badradio.nz/*',
+		],
+		js: 'badradio.js',
+		id: 'badradio',
+	},
 ];
