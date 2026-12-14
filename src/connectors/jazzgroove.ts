@@ -46,7 +46,8 @@ Connector.scrobblingDisallowedReason = () => {
 	const jgRegex = /Jazz\s?Groove(\.org)?|TJG|Donate/i;
 
 	if (
-		jgRegex.test(Connector.getArtist() ?? Connector.getTrack() ?? '') ||
+		Connector.getArtist()?.match(jgRegex) ||
+		Connector.getTrack()?.match(jgRegex) ||
 		Connector.isTrackArtDefault() // site ads play with default images
 	) {
 		return 'IsAd';
@@ -61,5 +62,5 @@ Connector.isPlaying = () =>
 Connector.applyFilter(filter);
 
 function removeTraditional(text: string) {
-	return text.replace(/\/Traditional/i, '');
+	return text.replace(/\/Traditional/gi, '');
 }
