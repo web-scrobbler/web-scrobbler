@@ -2605,4 +2605,10 @@ export default <ConnectorMeta[]>[
 		js: 'lapatatedouceradio.js',
 		id: 'lapatatedouceradio',
 	},
+	{
+		label: 'Tropical Sadness',
+		matches: ['*://tropicalsadness.com/*'],
+		js: 'tropicalsadness.js',
+		id: 'tropicalsadness',
+	},
 ];
