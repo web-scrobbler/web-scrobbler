@@ -12,14 +12,8 @@ jobs:
       - name: Checkout the repository
         uses: actions/checkout@v7
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
+      - name: Setup Node.js and dependencies
+        uses: ./.github/actions/setup-node-deps
 
       - name: Build the extension
         run: |
@@ -38,14 +32,8 @@ jobs:
       - name: Checkout the repository
         uses: actions/checkout@v7
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
+      - name: Setup Node.js and dependencies
+        uses: ./.github/actions/setup-node-deps
 
       - name: Build the extension
         run: |
@@ -64,12 +52,6 @@ jobs:
       - name: Checkout the repository
         uses: actions/checkout@v7
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
       - name: Set up Homebrew
         uses: Homebrew/actions/setup-homebrew@main
 
@@ -77,8 +59,8 @@ jobs:
         run: |
           brew install pango
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Setup Node.js and dependencies
+        uses: ./.github/actions/setup-node-deps
 
       - name: Build the extension
         run: |

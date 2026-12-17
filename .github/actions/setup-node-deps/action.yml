@@ -1,0 +1,26 @@
+name: Setup Node.js and dependencies
+description: Install Node.js and restore node_modules from cache, running `npm ci` only on a cache miss.
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Node.js
+      id: node
+      uses: actions/setup-node@v7
+      with:
+        node-version-file: '.nvmrc'
+        cache: 'npm'
+
+    # Key covers OS, arch and Node version because node_modules holds native
+    # binaries (e.g. sharp). Install scripts (husky `prepare`) are skipped on a hit.
+    - name: Restore node_modules
+      id: modules
+      uses: actions/cache@v6
+      with:
+        path: node_modules
+        key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+
+    - name: Install dependencies
+      if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci
