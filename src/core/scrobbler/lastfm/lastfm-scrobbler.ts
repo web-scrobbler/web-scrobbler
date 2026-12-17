@@ -77,9 +77,13 @@ export default class LastFmScrobbler extends AudioScrobbler {
 			params.album = song.getAlbum();
 		}
 
+		const parsedParams = JSON.parse(
+			JSON.stringify(params).replace(/\+/g, '%2B'),
+		);
+
 		const responseData = await this.sendRequest<LastFmTrackInfo>(
 			{ method: 'GET' },
-			params,
+			parsedParams,
 			false,
 		);
 
@@ -172,7 +176,7 @@ export default class LastFmScrobbler extends AudioScrobbler {
 	/** @override */
 	applyFilter(song: BaseSong): BaseSong {
 		/**
-		 * Last.fm rejects track if album artist contains more then just "Various Artists"
+		 * Last.fm rejects track if album artist contains more than just "Various Artists"
 		 */
 		if (song.getAlbumArtist()) {
 			const albumArtist = song.getAlbumArtist() || '';
