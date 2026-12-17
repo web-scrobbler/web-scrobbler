@@ -318,8 +318,10 @@ export function createTrackLibraryURL(
  * @returns Encoded URI component
  */
 export function encodeLastFMURIComponent(uriComponent: string): string {
-	const encComponent = encodeURIComponent(uriComponent.replace(/\+/g, '%2B'));
-	return encComponent.replace(/%20/g, '+');
+	const encComponent = encodeURIComponent(
+		uriComponent.replaceAll('+', '%2B'),
+	);
+	return encComponent.replaceAll('%20', '+');
 }
 
 /**
