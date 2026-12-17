@@ -2549,6 +2549,12 @@ export default <ConnectorMeta[]>[
 		id: 'ardsounds',
 	},
 	{
+		label: 'Accueil - Radio Tempête',
+		matches: ['*://radiotempete.com/*', '*://*.radiotempete.com/*'],
+		js: 'radiotempete.js',
+		id: 'radiotempete',
+	},
+	{
 		label: 'You',
 		matches: ['*://you.radio/*', '*://*.you.radio/*'],
 		js: 'you.js',
@@ -2610,5 +2616,27 @@ export default <ConnectorMeta[]>[
 		matches: ['*://tropicalsadness.com/*'],
 		js: 'tropicalsadness.js',
 		id: 'tropicalsadness',
+	},
+	{
+		label: 'LifeGate Radio',
+		matches: [
+			'*://www.lifegate.com/*',
+			'*://lifegate.com/*',
+			'*://www.lifegate.it/*',
+			'*://lifegate.it/*',
+		],
+		js: 'lifegate.js',
+		id: 'lifegate',
+	},
+	{
+		label: 'Play Radio',
+		matches: [
+			'*://*.playradio.lt/*',
+			'*://playradio.lt/*',
+			'*://*.playradio.top/*',
+			'*://playradio.top/*',
+		],
+		js: 'playradio.js',
+		id: 'playradio',
 	},
 ];
