@@ -2612,6 +2612,12 @@ export default <ConnectorMeta[]>[
 		id: 'lapatatedouceradio',
 	},
 	{
+		label: 'Tropical Sadness',
+		matches: ['*://tropicalsadness.com/*'],
+		js: 'tropicalsadness.js',
+		id: 'tropicalsadness',
+	},
+	{
 		label: 'LifeGate Radio',
 		matches: [
 			'*://www.lifegate.com/*',
