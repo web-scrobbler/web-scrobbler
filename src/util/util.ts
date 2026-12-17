@@ -312,13 +312,14 @@ export function createTrackLibraryURL(
 
 /**
  * Encodes a text string as a valid component of a Uniform Resource Identifier (URI),
- * while replacing the plus (+) symbol from `%2B` to `%252B` so it works correctly
- * in last.fm.
+ * while first replacing the plus (+) symbol to `%2B` and then replacing spaces with
+ * the plus (+) symbol to ensure all links work as expected on Last.fm.
  * @param uriComponent - A value representing an unencoded URI component
  * @returns Encoded URI component
  */
 export function encodeLastFMURIComponent(uriComponent: string): string {
-	return encodeURIComponent(uriComponent.replace(/\+/g, '%2B'));
+	const encComponent = encodeURIComponent(uriComponent.replace(/\+/g, '%2B'));
+	return encComponent.replace(/%20/g, '+');
 }
 
 /**
