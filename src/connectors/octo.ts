@@ -17,14 +17,18 @@ const subtitleSelector = '#dock-sub';
 const SUBTITLE_SEPARATOR = ' · ';
 
 function getMediaMetadata(): MediaMetadata | null {
-	return navigator.mediaSession?.metadata ?? null;
+	return navigator.mediaSession.metadata ?? null;
 }
 
 function getActiveAudio(): HTMLAudioElement | null {
 	const audios = Array.from(document.querySelectorAll('audio')).filter(
 		(audio) => audio.currentSrc,
 	);
-	return audios.find((audio) => !audio.paused) ?? audios[0] ?? null;
+	const playing = audios.find((audio) => !audio.paused);
+	if (playing) {
+		return playing;
+	}
+	return audios.length > 0 ? audios[0] : null;
 }
 
 function getSubtitleParts(): [string | null, string | null] {
