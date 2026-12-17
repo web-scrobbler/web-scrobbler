@@ -1457,6 +1457,11 @@ export default <ConnectorMeta[]>[
 		id: 'navidrome',
 	},
 	{
+		label: 'Octo',
+		js: 'octo.js',
+		id: 'octo',
+	},
+	{
 		label: 'LMS',
 		js: 'lms.js',
 		id: 'lms',
