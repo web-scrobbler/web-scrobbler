@@ -5,8 +5,8 @@ on:
   pull_request:
     types: [opened, synchronize]
 jobs:
-  lint-eslint:
-    name: Run lint:eslint
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - name: Checkout the repository
@@ -21,92 +21,33 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Each linter is its own step so failures are reported individually.
+      # `!cancelled()` keeps later linters running after an earlier failure.
       - name: Run lint:eslint
-        run: |
-          npm run lint:eslint
+        run: npm run lint:eslint
         env:
           CI: true
-  lint-stylelint:
-    name: Run lint:stylelint
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout the repository
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
 
       - name: Run lint:stylelint
-        run: |
-          npm run lint:stylelint
+        if: ${{ !cancelled() }}
+        run: npm run lint:stylelint
         env:
           CI: true
-  lint-prettier:
-    name: Run lint:prettier
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout the repository
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
 
       - name: Run lint:prettier
-        run: |
-          npm run lint:prettier
+        if: ${{ !cancelled() }}
+        run: npm run lint:prettier
         env:
           CI: true
-  lint-markdown:
-    name: Run lint:markdown
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout the repository
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
 
       - name: Run lint:markdown
-        run: |
-          npm run lint:markdown
+        if: ${{ !cancelled() }}
+        run: npm run lint:markdown
         env:
           CI: true
-  lint-circular:
-    name: Run lint:circular
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout the repository
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
 
       - name: Run lint:circular
-        run: |
-          npm run lint:circular
+        if: ${{ !cancelled() }}
+        run: npm run lint:circular
         env:
           CI: true
