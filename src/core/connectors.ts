@@ -2511,7 +2511,10 @@ export default <ConnectorMeta[]>[
 	},
 	{
 		label: 'SoundScout',
-		matches: ['*://www.soundscout.com/player/*'],
+		matches: [
+			'*://soundscout.com/player/*',
+			'*://www.soundscout.com/player/*',
+		],
 		js: 'soundscout.js',
 		id: 'soundscout',
 	},
@@ -2544,6 +2547,24 @@ export default <ConnectorMeta[]>[
 		matches: ['*://www.ardsounds.de/*'],
 		js: 'ardsounds.js',
 		id: 'ardsounds',
+	},
+	{
+		label: 'Accueil - Radio Tempête',
+		matches: ['*://radiotempete.com/*', '*://*.radiotempete.com/*'],
+		js: 'radiotempete.js',
+		id: 'radiotempete',
+	},
+	{
+		label: 'You',
+		matches: ['*://you.radio/*', '*://*.you.radio/*'],
+		js: 'you.js',
+		id: 'you',
+	},
+	{
+		label: 'STVR',
+		matches: ['*://*.stvr.sk/player*', '*://*.rtvs.sk/player*'],
+		js: 'stvr.js',
+		id: 'stvr',
 	},
 	{
 		label: 'Rova',
@@ -2600,5 +2621,16 @@ export default <ConnectorMeta[]>[
 		],
 		js: 'lifegate.js',
 		id: 'lifegate',
+	},
+	{
+		label: 'Play Radio',
+		matches: [
+			'*://*.playradio.lt/*',
+			'*://playradio.lt/*',
+			'*://*.playradio.top/*',
+			'*://playradio.top/*',
+		],
+		js: 'playradio.js',
+		id: 'playradio',
 	},
 ];
