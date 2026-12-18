@@ -2644,4 +2644,10 @@ export default <ConnectorMeta[]>[
 		js: 'playradio.js',
 		id: 'playradio',
 	},
+	{
+		label: 'Nook Radio',
+		matches: ['*://nook-radio.vercel.app/*'],
+		js: 'nook-radio.js',
+		id: 'nook-radio',
+	},
 ];
