@@ -1,8 +1,8 @@
 export interface PleromaTrackMetadata {
 	artist: string;
 	title: string;
-	url: string;
 	length?: number | null;
+	external_link?: string;
 
 	key?: string;
 	album?: string;
