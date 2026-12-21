@@ -422,9 +422,35 @@ const PROCESS_YT_VIDEO_TITLE_DATA = [
 	},
 	{
 		description:
-			'should remove single-track vinyl track number from the beginning of the title',
+			'should not remove a single letter without a side number from the beginning of the title',
 		args: ['A. Artist - Track'],
-		expected: { artist: 'Artist', track: 'Track' },
+		expected: { artist: 'A. Artist', track: 'Track' },
+	},
+	{
+		description: 'should not remove an initial from the artist name',
+		args: ['J. Cole - No Role Modelz'],
+		expected: { artist: 'J. Cole', track: 'No Role Modelz' },
+	},
+	{
+		description: 'should not remove multiple initials from the artist name',
+		args: ['A. R. Rahman - Jai Ho'],
+		expected: { artist: 'A. R. Rahman', track: 'Jai Ho' },
+	},
+	{
+		description: 'should not remove an abbreviation from the artist name',
+		args: ['Dr. Dre - Still D.R.E.'],
+		expected: { artist: 'Dr. Dre', track: 'Still D.R.E.' },
+	},
+	{
+		description: 'should not remove an abbreviation from the track title',
+		args: ['Vs. Susie'],
+		expected: { artist: null, track: 'Vs. Susie' },
+	},
+	{
+		description:
+			'should not remove a lowercase vinyl-like prefix from the beginning of the title',
+		args: ['c1. Artist - Track'],
+		expected: { artist: 'c1. Artist', track: 'Track' },
 	},
 	{
 		description:
