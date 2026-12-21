@@ -97,6 +97,8 @@ import * as ContentUtil from '@/core/content/util';
 import scrobbleCache from '@/core/storage/scrobble-cache';
 import { ServiceCallResult } from '@/core/object/service-call-result';
 import { ScrobbleStatus } from '@/core/storage/wrapper';
+import { setupContentListeners } from '@/util/communication';
+import type { CloneableSong } from '@/core/object/song';
 import type BaseConnector from '@/core/content/connector';
 import type { State } from '@/core/types';
 
@@ -186,6 +188,41 @@ function sentMessages(type: string) {
 	return mocks.sendContentMessage.mock.calls.filter(
 		([message]) => message.type === type,
 	);
+}
+
+/**
+ * Get a content message listener registered by the last created controller.
+ */
+function getContentListener(type: string) {
+	const listeners = vi.mocked(setupContentListeners).mock
+		.lastCall as unknown as {
+		type: string;
+		fn: (payload?: unknown) => unknown;
+	}[];
+	const listener = listeners.find((l) => l.type === type);
+	if (!listener) {
+		throw new Error(`No ${type} listener`);
+	}
+	return listener.fn;
+}
+
+/**
+ * Keep the edit popup open for given time. The popup sends `setEditState`
+ * every second while it shows the edit view.
+ */
+async function keepEditing(ms: number) {
+	const setEditState = getContentListener('setEditState');
+	for (let elapsed = 0; elapsed < ms; elapsed += 1000) {
+		setEditState(true);
+		await vi.advanceTimersByTimeAsync(1000);
+	}
+}
+
+function scrobbledTracks() {
+	return sentMessages('scrobble').map(([message]) => {
+		const { songs } = message.payload as { songs: CloneableSong[] };
+		return songs[0].parsed.track;
+	});
 }
 
 function markValid(song: Song) {
@@ -457,5 +494,100 @@ describe('onStateChanged', () => {
 
 		expect(controller.getMode()).toBe(ControllerMode.Skipped);
 		expect(sentMessages('setPaused')).toHaveLength(0);
+	});
+});
+
+describe('scrobbling while the edit popup is open', () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+		stubOptions({});
+		mocks.sendContentMessage.mockImplementation(defaultSendContentMessage);
+		mocks.pipelineProcess.mockImplementation(async (song: Song) =>
+			markValid(song),
+		);
+		mocks.shouldScrobbleChannel.mockResolvedValue(true);
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('waits for the edit to finish before scrobbling', async () => {
+		const controller = await createController();
+
+		controller.onStateChanged(SONG_STATE);
+		await settle();
+
+		// the scrobble point is at 100s
+		await keepEditing(110_000);
+		expect(scrobbledTracks()).toEqual([]);
+
+		getContentListener('setEditState')(false);
+		await settle();
+
+		expect(scrobbledTracks()).toEqual(['Bathwater']);
+		expect(controller.getMode()).toBe(ControllerMode.Scrobbled);
+	});
+
+	it('scrobbles the edited song, not the next one, if the song changes while editing', async () => {
+		const controller = await createController();
+
+		controller.onStateChanged(SONG_STATE);
+		await settle();
+		await keepEditing(110_000);
+
+		controller.onStateChanged(NEW_SONG_STATE);
+		await settle();
+		await keepEditing(5_000);
+
+		getContentListener('setEditState')(false);
+		await settle();
+
+		expect(scrobbledTracks()).toEqual(['Bathwater']);
+		const [[message]] = sentMessages('scrobble');
+		expect(message.payload).toMatchObject({ currentlyPlaying: false });
+
+		// the next song keeps playing and is scrobbled at its own scrobble point
+		expect(controller.getCurrentSong()?.parsed.track).toBe('Judith');
+		expect(controller.getMode()).toBe(ControllerMode.Playing);
+
+		await vi.advanceTimersByTimeAsync(200_000);
+		await settle();
+
+		expect(scrobbledTracks()).toEqual(['Bathwater', 'Judith']);
+		expect(controller.getMode()).toBe(ControllerMode.Scrobbled);
+	});
+
+	it('scrobbles once if the song is edited after the scrobble point', async () => {
+		const controller = await createController();
+
+		controller.onStateChanged(SONG_STATE);
+		await settle();
+		await keepEditing(110_000);
+
+		// saving an edit reprocesses the song, which restarts the scrobble timer
+		getContentListener('reprocessSong')();
+		await settle();
+		await keepEditing(2_000);
+
+		getContentListener('setEditState')(false);
+		await settle();
+
+		expect(scrobbledTracks()).toEqual(['Bathwater']);
+	});
+
+	it('does not scrobble a song that was skipped while editing', async () => {
+		const controller = await createController();
+
+		controller.onStateChanged(SONG_STATE);
+		await settle();
+		await keepEditing(110_000);
+
+		controller.skipCurrentSong();
+		getContentListener('setEditState')(false);
+		await settle();
+
+		expect(scrobbledTracks()).toEqual([]);
+		expect(controller.getMode()).toBe(ControllerMode.Skipped);
 	});
 });

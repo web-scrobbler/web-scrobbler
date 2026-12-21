@@ -88,6 +88,7 @@ export default class Controller {
 	private shouldHaveScrobbled = false;
 
 	private isEditing = false;
+	private songsWaitingForEdit = new Set<Song>();
 	private setNotEditingTimeout = setTimeout(() => {
 		// do nothing
 	}, 0);
@@ -1286,7 +1287,12 @@ export default class Controller {
 	 * to be scrobbled.
 	 */
 	private async scrobbleSong(): Promise<void> {
-		if (!assertSongNotNull(this.currentSong)) {
+		/*
+		 * Keep a reference to the song: if the user is editing, the next
+		 * song may already be playing by the time this one is scrobbled.
+		 */
+		const song = this.currentSong;
+		if (!assertSongNotNull(song)) {
 			return;
 		}
 
@@ -1300,6 +1306,16 @@ export default class Controller {
 
 		// dont scrobble until user stopped editing.
 		if (this.isEditing) {
+			/*
+			 * Saving an edit reprocesses the song, which fires the playback
+			 * timer again if the scrobble point has passed. The song is
+			 * already waiting, so don't queue a second scrobble.
+			 */
+			if (this.songsWaitingForEdit.has(song)) {
+				return;
+			}
+
+			this.songsWaitingForEdit.add(song);
 			await new Promise((resolve) => {
 				const eventHandler = (isEditing: boolean) => {
 					if (!isEditing) {
@@ -1309,20 +1325,44 @@ export default class Controller {
 				};
 				this.eventEmitter.on('updateEditStatus', eventHandler);
 			});
+			this.songsWaitingForEdit.delete(song);
+
+			if (song.flags.isSkipped) {
+				this.debugLog('Song was skipped while editing, not scrobbling');
+				return;
+			}
 		}
 
+		const isCurrentSong = song === this.currentSong;
 		const results = await sendContentMessage({
 			type: 'scrobble',
 			payload: {
-				songs: [this.currentSong.getCloneableData()],
-				currentlyPlaying: true,
+				songs: [song.getCloneableData()],
+				currentlyPlaying: isCurrentSong,
 			},
 		});
+		const isScrobbled = isAnyResult(
+			results[0],
+			ServiceCallResult.RESULT_OK,
+		);
 
-		if (isAnyResult(results[0], ServiceCallResult.RESULT_OK)) {
+		if (isScrobbled) {
+			song.flags.isScrobbled = true;
+		}
+
+		// The mode and the popup belong to the song that is playing now.
+		if (song !== this.currentSong) {
+			this.debugLog(
+				isScrobbled
+					? 'Scrobbled previous song after editing'
+					: 'Failed to scrobble previous song after editing',
+			);
+			return;
+		}
+
+		if (isScrobbled) {
 			this.debugLog('Scrobbled successfully');
 
-			this.currentSong.flags.isScrobbled = true;
 			this.setMode(ControllerMode.Scrobbled);
 
 			this.onSongUpdated();
