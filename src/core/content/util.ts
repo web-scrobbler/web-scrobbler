@@ -326,6 +326,36 @@ export function throttle<T>(func: () => T, wait: number): () => T | undefined {
 	};
 }
 
+/*
+ * Whitespace, plus characters that are never drawn: Unicode's
+ * Default_Ignorable_Code_Point set, e.g. U+200B ZERO WIDTH SPACE,
+ * U+200E LEFT-TO-RIGHT MARK, U+2060 WORD JOINER and U+3164 HANGUL FILLER.
+ * Variation selectors and tag characters are left out, because at the end
+ * of a string they belong to an emoji, e.g. U+2764 U+FE0F (red heart) or
+ * a subdivision flag like Scotland's.
+ */
+const LEADING_INVISIBLE_REGEX =
+	/^(?:\s|(?![\p{Variation_Selector}\u{E0020}-\u{E007F}])\p{Default_Ignorable_Code_Point})+/u;
+const TRAILING_INVISIBLE_REGEX =
+	/(?:\s|(?![\p{Variation_Selector}\u{E0020}-\u{E007F}])\p{Default_Ignorable_Code_Point})+$/u;
+
+/**
+ * Remove whitespace and invisible characters from both ends of a string.
+ * Works like `String.prototype.trim`, but also removes characters such as
+ * zero width spaces and direction marks, so a title made only of them
+ * becomes empty. Characters inside the string are kept, since some of them
+ * matter there, e.g. a zero width joiner in an emoji sequence or a zero
+ * width non-joiner in Persian text.
+ *
+ * @param text - String to trim
+ * @returns Trimmed string
+ */
+export function trimInvisible(text: string): string {
+	return text
+		.replace(LEADING_INVISIBLE_REGEX, '')
+		.replace(TRAILING_INVISIBLE_REGEX, '');
+}
+
 /**
  * Check if given 'artistTrack' object is empty. The object means empty
  * if its 'artist' and 'track' properties are undefined, null or empty.

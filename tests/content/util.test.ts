@@ -101,6 +101,95 @@ const SPLIT_ARTIST_ALBUM_DATA = [
 ];
 
 /**
+ * Test data for testing 'Util.trimInvisible' function.
+ */
+const TRIM_INVISIBLE_DATA = [
+	{
+		description: 'should not modify string without extra characters',
+		args: ['Track'],
+		expected: 'Track',
+	},
+	{
+		description: 'should return empty result for empty input',
+		args: [''],
+		expected: '',
+	},
+	{
+		description: 'should trim whitespace',
+		args: [' \t\u00a0Track\u3000\n'],
+		expected: 'Track',
+	},
+	{
+		description: 'should trim zero width spaces',
+		args: ['\u200bTrack\u200b'],
+		expected: 'Track',
+	},
+	{
+		description: 'should trim direction marks',
+		args: ['\u200eTrack\u200f'],
+		expected: 'Track',
+	},
+	{
+		description: 'should trim bidi isolates and embeddings',
+		args: ['\u2066\u202bTrack\u202c\u2069'],
+		expected: 'Track',
+	},
+	{
+		description: 'should trim word joiners and byte order marks',
+		args: ['\ufeffTrack\u2060'],
+		expected: 'Track',
+	},
+	{
+		description: 'should trim Hangul fillers',
+		args: ['\u3164\u115f\u1160Track\uffa0'],
+		expected: 'Track',
+	},
+	{
+		description: 'should trim a dangling zero width joiner',
+		args: ['Track\u200d'],
+		expected: 'Track',
+	},
+	{
+		description: 'should return empty result for left-to-right mark only',
+		args: ['\u200e'],
+		expected: '',
+	},
+	{
+		description: 'should return empty result for invisible characters only',
+		args: [' \u200b\u2060\u3164\u200e '],
+		expected: '',
+	},
+	{
+		description: 'should keep invisible characters inside the string',
+		args: ['Daft\u200bPunk'],
+		expected: 'Daft\u200bPunk',
+	},
+	{
+		description: 'should keep zero width joiners in emoji sequences',
+		args: ['Family \u{1f468}\u200d\u{1f469}\u200d\u{1f467}'],
+		expected: 'Family \u{1f468}\u200d\u{1f469}\u200d\u{1f467}',
+	},
+	{
+		description: 'should keep zero width non-joiners in Persian text',
+		args: ['\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645'],
+		expected: '\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645',
+	},
+	{
+		description: 'should keep a trailing emoji variation selector',
+		args: ['Love \u2764\ufe0f'],
+		expected: 'Love \u2764\ufe0f',
+	},
+	{
+		description: 'should keep a trailing flag tag sequence',
+		args: [
+			'Scotland \u{1f3f4}\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}',
+		],
+		expected:
+			'Scotland \u{1f3f4}\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}',
+	},
+];
+
+/**
  * Test data for testing 'Util.removeRecordSide' function.
  */
 const REMOVE_RECORD_SIDE_DATA = [
@@ -1042,6 +1131,10 @@ const testData = [
 	{
 		func: Util.splitArtistTrack,
 		data: SPLIT_ARTIST_TRACK_DATA,
+	},
+	{
+		func: Util.trimInvisible,
+		data: TRIM_INVISIBLE_DATA,
 	},
 	{
 		func: Util.removeRecordSide,
