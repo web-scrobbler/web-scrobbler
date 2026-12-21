@@ -120,6 +120,16 @@ const TRIM_INVISIBLE_DATA = [
 		expected: 'Track',
 	},
 	{
+		description: 'should trim byte order marks',
+		args: ['\ufeff\ufeffTrack\ufeff'],
+		expected: 'Track',
+	},
+	{
+		description: 'should return empty result for byte order marks only',
+		args: ['\ufeff\ufeff\ufeff'],
+		expected: '',
+	},
+	{
 		description: 'should trim zero width spaces',
 		args: ['\u200bTrack\u200b'],
 		expected: 'Track',
@@ -1219,3 +1229,17 @@ function runTests() {
 }
 
 runTests();
+
+describe('trimInvisible on long invisible runs', () => {
+	it('should trim in linear time', () => {
+		// U+FEFF is both whitespace and default ignorable. A regex with an
+		// alternation of the two backtracked exponentially on it.
+		const padding = '\ufeff'.repeat(10000);
+		const start = performance.now();
+		const actual = Util.trimInvisible(`${padding}a${padding}b${padding}`);
+		const elapsed = performance.now() - start;
+
+		expect(actual).to.equal(`a${padding}b`);
+		expect(elapsed).to.be.below(1000);
+	});
+});
