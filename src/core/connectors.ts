@@ -2455,6 +2455,12 @@ export default <ConnectorMeta[]>[
 		id: 'meloradio',
 	},
 	{
+		label: 'micromusic.net',
+		matches: ['*://www.micromusic.net/*'],
+		js: 'micromusic.js',
+		id: 'micromusic',
+	},
+	{
 		label: 'The Indie Beat Television',
 		matches: ['*://tv.theindiebeat.fm/*'],
 		js: 'theindiebeat-owncast.js',
