@@ -2,7 +2,10 @@ export {};
 
 const playerText =
 	'.bg-mm-player[aria-label=microradio] > div:first-of-type .text-mm-label';
-const filter = MetadataFilter.createFilter({ artist: removeByPrefix });
+const filter = MetadataFilter.createFilter({
+	artist: removeByPrefix,
+	track: removeByArtist,
+});
 
 Connector.playerSelector = '#app'; // single page application
 
@@ -22,4 +25,8 @@ Connector.applyFilter(filter);
 
 function removeByPrefix(text: string) {
 	return text.replace(/^\s?by\s/, '');
+}
+
+function removeByArtist(text: string) {
+	return text.replace(/(?<=microjingle)\s?by\s.+/, '');
 }
