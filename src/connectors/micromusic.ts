@@ -28,5 +28,5 @@ function removeByPrefix(text: string) {
 }
 
 function removeByArtist(text: string) {
-	return text.replace(/(?<=microjingle)\s?by\s.+/, '');
+	return text.replace(/(?<=microjingle)\sby\s.+/i, '');
 }
