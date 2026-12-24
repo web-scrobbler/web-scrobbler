@@ -2644,4 +2644,10 @@ export default <ConnectorMeta[]>[
 		js: 'playradio.js',
 		id: 'playradio',
 	},
+	{
+		label: 'RECORDS MASTER',
+		matches: ['*://recordsmaster.com/*'],
+		js: 'recordsmaster.js',
+		id: 'recordsmaster',
+	},
 ];
