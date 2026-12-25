@@ -2645,6 +2645,12 @@ export default <ConnectorMeta[]>[
 		id: 'playradio',
 	},
 	{
+		label: 'Nook Radio',
+		matches: ['*://nook-radio.vercel.app/*'],
+		js: 'nook-radio.js',
+		id: 'nook-radio',
+	},
+	{
 		label: 'ABC listen',
 		matches: [
 			'*://www.abc.net.au/listen/*',
