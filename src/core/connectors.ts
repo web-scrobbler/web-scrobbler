@@ -2650,4 +2650,15 @@ export default <ConnectorMeta[]>[
 		js: 'nook-radio.js',
 		id: 'nook-radio',
 	},
+	{
+		label: 'ABC listen',
+		matches: [
+			'*://www.abc.net.au/listen/*',
+			'*://www.abc.net.au/triplej/live/*',
+			'*://www.abc.net.au/doublej/live/*',
+			'*://www.abc.net.au/*/live*',
+		],
+		js: 'abc-listen.js',
+		id: 'abc-listen',
+	},
 ];
