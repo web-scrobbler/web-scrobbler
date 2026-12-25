@@ -24,6 +24,8 @@ export default class TealScrobbler extends BaseScrobbler<'TealFM'> {
 	/** Handle or DID */
 	declare public userApiUrl: string;
 	public isLocalOnly = true;
+	/** Login in progress, shared by parallel requests */
+	private pendingSession?: Promise<TealSession>;
 
 	/** @override */
 	protected getStorageName(): 'TealFM' {
@@ -145,11 +147,7 @@ export default class TealScrobbler extends BaseScrobbler<'TealFM'> {
 		input: object,
 	): Promise<ServiceCallResult> {
 		try {
-			const token = (await this.storage.get())?.token;
-			let session =
-				token?.identifier === this.userApiUrl
-					? token
-					: await this.createSession();
+			let session = await this.getTealSession();
 			const write = () =>
 				this.xrpc(`${session.pds}/xrpc/${method}`, session.accessJwt, {
 					repo: session.did,
@@ -165,7 +163,7 @@ export default class TealScrobbler extends BaseScrobbler<'TealFM'> {
 				) {
 					throw err;
 				}
-				session = await this.createSession();
+				session = await this.getTealSession(session.accessJwt);
 				await write();
 			}
 		} catch {
@@ -174,6 +172,25 @@ export default class TealScrobbler extends BaseScrobbler<'TealFM'> {
 		}
 
 		return ServiceCallResult.RESULT_OK;
+	}
+
+	/**
+	 * Get the stored session, or log in if there is no usable one.
+	 * @param rejectedJwt - Access token that the PDS has rejected
+	 * @returns Session
+	 */
+	private async getTealSession(rejectedJwt?: string): Promise<TealSession> {
+		const token = (await this.storage.get())?.token;
+		if (
+			token?.identifier === this.userApiUrl &&
+			token.accessJwt !== rejectedJwt
+		) {
+			return token;
+		}
+		this.pendingSession ??= this.createSession().finally(() => {
+			this.pendingSession = undefined;
+		});
+		return this.pendingSession;
 	}
 
 	private async createSession(): Promise<TealSession> {
