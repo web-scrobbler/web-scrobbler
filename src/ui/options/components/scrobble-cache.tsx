@@ -17,11 +17,14 @@ import styles from './components.module.scss';
 import { ExpandMoreOutlined } from '@/ui/components/icons';
 import ClonedSong from '@/core/object/cloned-song';
 import browser from 'webextension-polyfill';
-import { sendContentMessage } from '@/util/communication';
 import type { ModalType } from './modal-type';
 import savedEdits from '@/core/storage/saved-edits';
-import { debugLog } from '@/core/content/util';
 import SavedEditsModel from '@/core/storage/saved-edits.model';
+import {
+	SCROBBLE_BATCH_LIMIT,
+	scrobbleMultipleFromCache,
+} from './scrobble-cache-batch';
+import { debugLog } from '@/core/util/debug';
 
 const [scrobbles, setScrobbles] = createResource(
 	scrobbleCache.getScrobbleCacheStorage.bind(scrobbleCache),
@@ -39,6 +42,7 @@ export default function ScrobbleCache(props: {
 	setActiveModal: Setter<ModalType>;
 	modal: HTMLDialogElement | undefined;
 }) {
+	const [batchMessage, setBatchMessage] = createSignal('');
 	return (
 		<>
 			<h1>{t('optionsScrobbleCache')}</h1>
@@ -104,20 +108,52 @@ export default function ScrobbleCache(props: {
 						}
 						onClick={() => {
 							setScrobblingMultiple(true);
-							void scrobbleMultipleFromCache(
-								selectedScrobbles(),
-							).then(() => {
-								setScrobbles.refetch();
-								setSelectedScrobbles([]);
-								setSelectingScrobbles(false);
-								setScrobblingMultiple(false);
-							});
+							setBatchMessage(
+								t('optionsScrobbleCacheBatchPending'),
+							);
+							void scrobbleMultipleFromCache(selectedScrobbles())
+								.then(({ selected, attempted, confirmed }) => {
+									setBatchMessage(
+										t('optionsScrobbleCacheBatchResult', [
+											String(attempted),
+											String(selected),
+											String(confirmed),
+											String(selected - attempted),
+										]),
+									);
+								})
+								.catch((err) => {
+									debugLog(err, 'error');
+									setBatchMessage(
+										t('optionsScrobbleCacheBatchFailed'),
+									);
+								})
+								.finally(() => {
+									setScrobbles.refetch();
+									setSelectedScrobbles([]);
+									setSelectingScrobbles(false);
+									setScrobblingMultiple(false);
+								});
 						}}
 					>
 						{t('optionsScrobbleCacheScrobbleSelected')}
 					</button>
 				</Show>
 			</div>
+			<Show
+				when={
+					selectedScrobbles().length > SCROBBLE_BATCH_LIMIT &&
+					!isScrobblingMultiple()
+				}
+			>
+				<p>
+					{t(
+						'optionsScrobbleCacheBatchLimit',
+						String(SCROBBLE_BATCH_LIMIT),
+					)}
+				</p>
+			</Show>
+			<p role="status">{batchMessage()}</p>
 			<div class={styles.scrobbleCacheList}>
 				<Suspense fallback={t('optionsScrobbleCacheLoading')}>
 					<ScrobbleList
@@ -624,22 +660,4 @@ async function editCacheScrobbles(
 	});
 
 	await scrobbleMultipleFromCache(editedScrobbles ?? []);
-}
-
-async function scrobbleMultipleFromCache(scrobbles: CacheScrobble[]) {
-	const scrobblesLimited = scrobbles.slice(0, 50);
-	await scrobbleCache.deleteScrobbles(
-		scrobblesLimited.map((scrobble) => scrobble.id),
-	);
-	try {
-		await sendContentMessage({
-			type: 'scrobble',
-			payload: {
-				songs: scrobblesLimited.map((scrobble) => scrobble.song),
-				currentlyPlaying: false,
-			},
-		});
-	} catch (err) {
-		debugLog(err, 'error');
-	}
 }
