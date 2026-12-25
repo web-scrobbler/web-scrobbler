@@ -2651,6 +2651,12 @@ export default <ConnectorMeta[]>[
 		id: 'playradio',
 	},
 	{
+		label: 'RECORDS MASTER',
+		matches: ['*://recordsmaster.com/*'],
+		js: 'recordsmaster.js',
+		id: 'recordsmaster',
+	},
+	{
 		label: 'Nook Radio',
 		matches: ['*://nook-radio.vercel.app/*'],
 		js: 'nook-radio.js',
