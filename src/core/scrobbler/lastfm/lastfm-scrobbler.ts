@@ -66,11 +66,14 @@ export default class LastFmScrobbler extends AudioScrobbler {
 			method: 'track.getinfo',
 		};
 
+		let isAuthenticated = false;
 		try {
-			const { sessionName } = await this.getSession();
+			const { sessionID, sessionName } = await this.getSession();
 			params.username = sessionName;
+			params.sk = sessionID;
+			isAuthenticated = true;
 		} catch {
-			// Do nothing
+			// Not signed in, so send an anonymous request
 		}
 
 		if (song.getAlbum()) {
@@ -80,7 +83,7 @@ export default class LastFmScrobbler extends AudioScrobbler {
 		const responseData = await this.sendRequest<LastFmTrackInfo>(
 			{ method: 'GET' },
 			params,
-			false,
+			isAuthenticated,
 		);
 
 		const result = this.processResponse(responseData);
