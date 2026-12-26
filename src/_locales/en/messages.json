@@ -299,6 +299,22 @@
         "message": "Scrobble Selected",
         "description": "Scrobble Selected button label"
     },
+    "optionsScrobbleCacheBatchLimit": {
+        "message": "Only the first $1 selected entries will be attempted in this batch.",
+        "description": "Warning before scrobbling more entries than the batch limit"
+    },
+    "optionsScrobbleCacheBatchPending": {
+        "message": "Scrobbling selected entries...",
+        "description": "Status while a batch scrobble request is in progress"
+    },
+    "optionsScrobbleCacheBatchResult": {
+        "message": "Attempted $1 of $2 selected entries. Confirmed successful on all services: $3. Not attempted: $4.",
+        "description": "Results of a cached scrobble batch: attempted, selected, confirmed successful, and unattempted counts"
+    },
+    "optionsScrobbleCacheBatchFailed": {
+        "message": "Could not complete the batch scrobble request.",
+        "description": "Status after a batch scrobble request fails"
+    },
     "optionsScrobbleCacheEditAll": {
         "message": "Edit and scrobble all unscrobbled instances of this song",
         "description": "Label for checkbox to apply cache edit to all unscrobbled instances of the same track in cache."

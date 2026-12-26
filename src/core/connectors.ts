@@ -2455,6 +2455,12 @@ export default <ConnectorMeta[]>[
 		id: 'meloradio',
 	},
 	{
+		label: 'micromusic.net',
+		matches: ['*://www.micromusic.net/*'],
+		js: 'micromusic.js',
+		id: 'micromusic',
+	},
+	{
 		label: 'The Indie Beat Television',
 		matches: ['*://tv.theindiebeat.fm/*'],
 		js: 'theindiebeat-owncast.js',
@@ -2649,5 +2655,28 @@ export default <ConnectorMeta[]>[
 		matches: ['*://lardiza.cl/*', '*://www.lardiza.cl/*'],
 		js: 'lardiza.js',
 		id: 'lardiza',
+  },
+	{
+		label: 'RECORDS MASTER',
+		matches: ['*://recordsmaster.com/*'],
+		js: 'recordsmaster.js',
+		id: 'recordsmaster',
+	},
+	{
+		label: 'Nook Radio',
+		matches: ['*://nook-radio.vercel.app/*'],
+		js: 'nook-radio.js',
+		id: 'nook-radio',
+	},
+	{
+		label: 'ABC listen',
+		matches: [
+			'*://www.abc.net.au/listen/*',
+			'*://www.abc.net.au/triplej/live/*',
+			'*://www.abc.net.au/doublej/live/*',
+			'*://www.abc.net.au/*/live*',
+		],
+		js: 'abc-listen.js',
+		id: 'abc-listen',
 	},
 ];

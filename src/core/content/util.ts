@@ -824,8 +824,13 @@ export function processYtVideoTitle(
 	// Remove [genre] or 【genre】 from the beginning of the title
 	let title = videoTitle.replace(/^((\[[^\]]+\])|(【[^】]+】))\s*-*\s*/i, '');
 
-	// Remove track (CD and vinyl) numbers from the beginning of the title
-	title = title.replace(/^\s*([a-zA-Z]{1,2}|[0-9]{1,2})[1-9]?\.\s+/i, '');
+	/*
+	 * Remove track (CD and vinyl) numbers from the beginning of the title,
+	 * e.g. `01. `, `A1. ` or `AB2. `. A vinyl side needs an uppercase letter
+	 * and a digit, otherwise names like `Dr. Dre`, `Vs. Susie` or `J. Cole`
+	 * lose their first word.
+	 */
+	title = title.replace(/^\s*(?:[A-Z]{1,2}[1-9]|[0-9]{1,2}[1-9]?)\.\s+/, '');
 
 	// Remove - preceding opening bracket
 	title = title.replace(/-\s*([「【『])/, '$1');

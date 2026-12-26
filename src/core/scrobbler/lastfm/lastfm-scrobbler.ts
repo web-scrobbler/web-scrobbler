@@ -61,26 +61,29 @@ export default class LastFmScrobbler extends AudioScrobbler {
 	/** @override */
 	async getSongInfo(song: ClonedSong): Promise<ScrobblerSongInfo> {
 		const params: AudioScrobblerParams = {
-			track: song.getTrack(),
-			artist: song.getArtist(),
+			track: encodePlus(song.getTrack()),
+			artist: encodePlus(song.getArtist()),
 			method: 'track.getinfo',
 		};
 
+		let isAuthenticated = false;
 		try {
-			const { sessionName } = await this.getSession();
+			const { sessionID, sessionName } = await this.getSession();
 			params.username = sessionName;
+			params.sk = sessionID;
+			isAuthenticated = true;
 		} catch {
-			// Do nothing
+			// Not signed in, so send an anonymous request
 		}
 
 		if (song.getAlbum()) {
-			params.album = song.getAlbum();
+			params.album = encodePlus(song.getAlbum());
 		}
 
 		const responseData = await this.sendRequest<LastFmTrackInfo>(
 			{ method: 'GET' },
 			params,
-			false,
+			isAuthenticated,
 		);
 
 		const result = this.processResponse(responseData);
@@ -172,10 +175,10 @@ export default class LastFmScrobbler extends AudioScrobbler {
 	/** @override */
 	applyFilter(song: BaseSong): BaseSong {
 		/**
-		 * Last.fm rejects track if album artist contains more then just "Various Artists"
+		 * Last.fm rejects track if album artist contains more than just "Various Artists"
 		 */
 		if (song.getAlbumArtist()) {
-			const albumArtist = song.getAlbumArtist() || '';
+			const albumArtist = encodePlus(song.getAlbumArtist()) || '';
 
 			song.parsed.albumArtist = albumArtist.includes('Various Artists')
 				? 'Various Artists'
@@ -184,4 +187,14 @@ export default class LastFmScrobbler extends AudioScrobbler {
 
 		return song;
 	}
+}
+
+/**
+ * Last.fm needs plus (+) symbol encoded to prevent mistaking it as a space character
+ * and not finding a match or returning an incorrect match of a previous bad scrobble
+ * @param songField - artist, track, album, albumArtist
+ * @returns Song info with plus (+) symbol encoded as '%2B'
+ */
+function encodePlus(songField: string | null | undefined) {
+	return songField?.replaceAll('+', '%2B');
 }
