@@ -1311,13 +1311,25 @@ export default class Controller {
 			});
 		}
 
-		const results = await sendContentMessage({
-			type: 'scrobble',
-			payload: {
-				songs: [this.currentSong.getCloneableData()],
-				currentlyPlaying: true,
-			},
-		});
+		const song = this.currentSong.getCloneableData();
+		let results: ServiceCallResult[][];
+		try {
+			results = await sendContentMessage({
+				type: 'scrobble',
+				payload: {
+					songs: [song],
+					currentlyPlaying: true,
+				},
+			});
+		} catch (err) {
+			this.debugLog(`Unable to send scrobble: ${err}`, 'warn');
+			await scrobbleCache.pushScrobble({
+				song,
+				status: ScrobbleStatus.ERROR,
+			});
+			this.setMode(ControllerMode.Err);
+			return;
+		}
 
 		if (isAnyResult(results[0], ServiceCallResult.RESULT_OK)) {
 			this.debugLog('Scrobbled successfully');

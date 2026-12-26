@@ -241,15 +241,20 @@ class ScrobbleService {
 						songs.map(scrobbler.applyFilter),
 						currentlyPlaying,
 					);
-				} catch (result) {
+				} catch (error) {
 					return this.processScrobbleErrorResult(
 						scrobbler,
-						result as ServiceCallResult[],
+						error,
+						songs.length,
 					);
 				}
 			}),
 		);
-		for (let i = 0; i < res[0].length; i++) {
+		// Nothing bound means nothing was sent, so every song failed
+		if (res.length === 0) {
+			res.push(songs.map(() => ServiceCallResult.ERROR_OTHER));
+		}
+		for (let i = 0; i < songs.length; i++) {
 			await scrobbleCache.pushScrobble({
 				song: songs[i].getCloneableData(),
 				status: getScrobbleStatus(res, i),
@@ -343,24 +348,28 @@ class ScrobbleService {
 	}
 
 	/**
-	 * Process result received from scrobbler when scrobbling.
+	 * Process error thrown by scrobbler when scrobbling.
 	 * Scrobbling has array result so logic is slightly different
 	 * @param scrobbler - Scrobbler instance
-	 * @param result - API call result
-	 * @returns Promise resolved with result object
+	 * @param error - Thrown value
+	 * @param songCount - Number of songs in the failed request
+	 * @returns Promise resolved with an error result for each song
 	 */
 	async processScrobbleErrorResult(
 		scrobbler: Scrobbler,
-		result: ServiceCallResult[],
+		error: unknown,
+		songCount: number,
 	): Promise<ServiceCallResult[]> {
-		const isOtherError = result[0] === ServiceCallResult.ERROR_OTHER;
-		const isAuthError = result[0] === ServiceCallResult.ERROR_AUTH;
+		debugLog(`${scrobbler.getLabel()} scrobble: ${error}`, 'warn');
 
-		if (!(isOtherError || isAuthError)) {
-			throw new Error(`Invalid result: ${result[0]}`);
-		}
+		// Never rethrow: the songs would not be saved to the cache
+		let result = ServiceCallResult.ERROR_OTHER;
+		if (
+			error instanceof Error &&
+			error.message === String(ServiceCallResult.ERROR_AUTH)
+		) {
+			result = ServiceCallResult.ERROR_AUTH;
 
-		if (isAuthError) {
 			// Don't unbind scrobblers which have tokens
 			const isReady = await scrobbler.isReadyForGrantAccess();
 			if (!isReady) {
@@ -368,8 +377,7 @@ class ScrobbleService {
 			}
 		}
 
-		// Forward result
-		return result;
+		return new Array<ServiceCallResult>(songCount).fill(result);
 	}
 }
 

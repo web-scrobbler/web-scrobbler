@@ -211,6 +211,25 @@ describe('onStateChanged', () => {
 		vi.useRealTimers();
 	});
 
+	it('caches the song as error when the scrobble message fails', async () => {
+		await createController().then(async (controller) => {
+			mocks.sendContentMessage.mockImplementation((message) =>
+				message.type === 'scrobble'
+					? Promise.reject(new Error('Unavailable'))
+					: defaultSendContentMessage(message),
+			);
+			controller.onStateChanged(SONG_STATE);
+			await vi.advanceTimersByTimeAsync(100_000);
+			await settle();
+
+			expect(scrobbleCache.pushScrobble).toHaveBeenCalledExactlyOnceWith({
+				song: expect.anything(),
+				status: ScrobbleStatus.ERROR,
+			});
+			expect(controller.getMode()).toBe(ControllerMode.Err);
+		});
+	});
+
 	it('does nothing when the controller is disabled', async () => {
 		const controller = await createController(false);
 

@@ -8,7 +8,10 @@ import { scrobbleMultipleFromCache } from '@/ui/options/components/scrobble-cach
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/core/storage/scrobble-cache', () => ({
-	default: { deleteScrobbles: vi.fn().mockResolvedValue(undefined) },
+	default: {
+		deleteScrobbles: vi.fn().mockResolvedValue(undefined),
+		pushScrobble: vi.fn().mockResolvedValue(1),
+	},
 }));
 
 vi.mock('@/util/communication', () => ({
@@ -82,7 +85,7 @@ describe('Cached scrobble batch', () => {
 		});
 	});
 
-	it('reports no confirmed success on a rejected background request', async () => {
+	it('restores the cache on a rejected background request', async () => {
 		vi.mocked(sendContentMessage).mockRejectedValueOnce(
 			new Error('Unavailable'),
 		);
@@ -91,5 +94,8 @@ describe('Cached scrobble batch', () => {
 			attempted: 2,
 			confirmed: 0,
 		});
+		expect(vi.mocked(scrobbleCache.pushScrobble).mock.calls).toEqual(
+			entries.slice(0, 2).map((entry) => [entry]),
+		);
 	});
 });
