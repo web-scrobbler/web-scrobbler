@@ -1322,7 +1322,7 @@ export default class Controller {
 				},
 			});
 		} catch (err) {
-			this.debugLog(`Unable to send scrobble: ${err}`, 'warn');
+			this.debugLog(`Unable to send scrobble: ${String(err)}`, 'warn');
 			await scrobbleCache.pushScrobble({
 				song,
 				status: ScrobbleStatus.ERROR,

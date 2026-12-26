@@ -360,7 +360,7 @@ class ScrobbleService {
 		error: unknown,
 		songCount: number,
 	): Promise<ServiceCallResult[]> {
-		debugLog(`${scrobbler.getLabel()} scrobble: ${error}`, 'warn');
+		debugLog(`${scrobbler.getLabel()} scrobble: ${String(error)}`, 'warn');
 
 		// Never rethrow: the songs would not be saved to the cache
 		let result = ServiceCallResult.ERROR_OTHER;
