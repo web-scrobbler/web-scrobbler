@@ -4,6 +4,7 @@ import webextensionPolyfill from '#/mocks/webextension-polyfill';
 webextensionPolyfill.reset();
 import md5 from 'blueimp-md5';
 import type ClonedSong from '@/core/object/cloned-song';
+import { ServiceCallResult } from '@/core/object/service-call-result';
 import LastFmScrobbler from '@/core/scrobbler/lastfm/lastfm-scrobbler';
 
 vi.mock('@/util/communication', async (importOriginal) => ({
@@ -24,6 +25,60 @@ async function getRequestParams(scrobbler: LastFmScrobbler) {
 	expect(fetchMock).toHaveBeenCalledOnce();
 	return new URL(fetchMock.mock.calls[0][0] as string).searchParams;
 }
+
+describe('Last.fm batch scrobble', () => {
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	it('should report ignored tracks individually for the sent batch', async () => {
+		// 10/11 share a timestamp inside the batch, 55 repeats 5 outside it
+		const timestamps = Array.from({ length: 60 }, (_, i) => 1000 + i);
+		timestamps[11] = timestamps[10];
+		timestamps[55] = timestamps[5];
+		const songs = timestamps.map(
+			(startTimestamp) =>
+				({
+					...song,
+					metadata: { startTimestamp },
+					getAlbumArtist: () => null,
+				}) as unknown as ClonedSong,
+		);
+		const ignored = [0, 11, 49];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue({
+				ok: true,
+				json: () =>
+					Promise.resolve({
+						scrobbles: {
+							'@attr': { accepted: 47, ignored: 3 },
+							scrobble: timestamps.slice(0, 50).map((ts, i) => ({
+								timestamp: String(ts),
+								ignoredMessage: {
+									code: ignored.includes(i) ? '1' : '0',
+								},
+							})),
+						},
+					}),
+			}),
+		);
+		const scrobbler = new LastFmScrobbler();
+		vi.spyOn(scrobbler, 'getSession').mockResolvedValue({
+			sessionID: 'session-key',
+		});
+
+		const results = await scrobbler.scrobble(songs);
+
+		expect(results).toStrictEqual(
+			Array.from({ length: 50 }, (_, i) =>
+				ignored.includes(i)
+					? ServiceCallResult.RESULT_IGNORE
+					: ServiceCallResult.RESULT_OK,
+			),
+		);
+	});
+});
 
 describe('Last.fm track info request', () => {
 	beforeEach(() => {

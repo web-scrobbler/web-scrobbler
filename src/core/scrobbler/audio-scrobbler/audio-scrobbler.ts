@@ -4,6 +4,7 @@ import { hideStringInText, timeoutPromise } from '@/util/util';
 import { createQueryString } from '@/util/util-browser';
 import type { SessionData } from '@/core/scrobbler/base-scrobbler';
 import BaseScrobbler from '@/core/scrobbler/base-scrobbler';
+import { SCROBBLE_BATCH_LIMIT } from '@/core/scrobbler/constants';
 import { ServiceCallResult } from '@/core/object/service-call-result';
 import type { BaseSong } from '@/core/object/song';
 import type {
@@ -201,7 +202,8 @@ export default abstract class AudioScrobbler extends BaseScrobbler<'LastFM'> {
 			method: 'track.scrobble',
 			sk: sessionID,
 		};
-		for (const [index, song] of songs.slice(0, 50).entries()) {
+		const batch = songs.slice(0, SCROBBLE_BATCH_LIMIT);
+		for (const [index, song] of batch.entries()) {
 			params[`timestamp[${index}]`] =
 				song.metadata.startTimestamp.toString();
 			params[`track[${index}]`] = song.getTrack();
@@ -230,41 +232,44 @@ export default abstract class AudioScrobbler extends BaseScrobbler<'LastFM'> {
 				const ignoredCount = scrobbles['@attr'].ignored;
 
 				if (Number(ignoredCount) === 0) {
-					return new Array<ServiceCallResult>(
-						Math.min(songs.length, 50),
-					).fill(ServiceCallResult.RESULT_OK);
+					return new Array<ServiceCallResult>(batch.length).fill(
+						ServiceCallResult.RESULT_OK,
+					);
 				}
 
 				if (!Array.isArray(scrobbles.scrobble)) {
-					return new Array<ServiceCallResult>(
-						Math.min(songs.length, 50),
-					).fill(ServiceCallResult.RESULT_IGNORE);
+					return new Array<ServiceCallResult>(batch.length).fill(
+						ServiceCallResult.RESULT_IGNORE,
+					);
 				}
 
-				const timestampMap: Record<string, number> = {};
-				for (const [index, song] of songs.entries()) {
-					timestampMap[song.metadata.startTimestamp.toString()] =
-						index;
+				// Songs may share a timestamp, so keep every index for each one
+				const timestampMap: Record<string, number[]> = {};
+				for (const [index, song] of batch.entries()) {
+					(timestampMap[song.metadata.startTimestamp.toString()] ??=
+						[]).push(index);
 				}
 
-				const results: ServiceCallResult[] =
-					new Array<ServiceCallResult>(Math.min(songs.length, 50));
+				const results = new Array<ServiceCallResult>(batch.length).fill(
+					ServiceCallResult.ERROR_OTHER,
+				);
 				for (const scrobble of scrobbles.scrobble) {
-					results[timestampMap[scrobble.timestamp]] =
-						scrobble.ignoredMessage.code === '0'
-							? ServiceCallResult.RESULT_OK
-							: ServiceCallResult.RESULT_IGNORE;
+					const index = timestampMap[scrobble.timestamp]?.shift();
+					if (index !== undefined) {
+						results[index] =
+							scrobble.ignoredMessage.code === '0'
+								? ServiceCallResult.RESULT_OK
+								: ServiceCallResult.RESULT_IGNORE;
+					}
 				}
-			} else {
-				return new Array<ServiceCallResult>(
-					Math.min(songs.length, 50),
-				).fill(ServiceCallResult.ERROR_OTHER);
+				return results;
 			}
+			return new Array<ServiceCallResult>(batch.length).fill(
+				ServiceCallResult.ERROR_OTHER,
+			);
 		}
 
-		return new Array<ServiceCallResult>(Math.min(songs.length, 50)).fill(
-			result,
-		);
+		return new Array<ServiceCallResult>(batch.length).fill(result);
 	}
 
 	/** @override */
