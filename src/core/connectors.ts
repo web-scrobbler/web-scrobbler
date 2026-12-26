@@ -2655,7 +2655,7 @@ export default <ConnectorMeta[]>[
 		matches: ['*://lardiza.cl/*', '*://www.lardiza.cl/*'],
 		js: 'lardiza.js',
 		id: 'lardiza',
-  },
+	},
 	{
 		label: 'RECORDS MASTER',
 		matches: ['*://recordsmaster.com/*'],
