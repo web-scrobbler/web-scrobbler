@@ -263,6 +263,22 @@
         "message": "Custom token",
         "description": "Input label"
     },
+    "accountsHandleOrDid": {
+        "message": "Handle or DID",
+        "description": "Input label"
+    },
+    "accountsHandleOrDidPlaceholder": {
+        "message": "alice.bsky.social",
+        "description": "Input label"
+    },
+    "accountsAppPassword": {
+        "message": "App password",
+        "description": "Input label"
+    },
+    "accountsAppPasswordPlaceholder": {
+        "message": "xxxx-xxxx-xxxx-xxxx",
+        "description": "Input label"
+    },
     "accountsApplicationName": {
         "message": "Application name",
         "description": "Input label"
