@@ -326,6 +326,46 @@ export function throttle<T>(func: () => T, wait: number): () => T | undefined {
 	};
 }
 
+/*
+ * One character that is whitespace or never drawn: Unicode's
+ * Default_Ignorable_Code_Point set, e.g. U+200B ZERO WIDTH SPACE,
+ * U+200E LEFT-TO-RIGHT MARK, U+2060 WORD JOINER and U+3164 HANGUL FILLER.
+ * Variation selectors and tag characters are left out, because at the end
+ * of a string they belong to an emoji, e.g. U+2764 U+FE0F (red heart) or
+ * a subdivision flag like Scotland's.
+ *
+ * It matches a single character on purpose. A repeated `(\s|...)+` would
+ * backtrack exponentially on characters that are in both sets, e.g. U+FEFF.
+ */
+const INVISIBLE_CHAR_REGEX =
+	/^(?![\p{Variation_Selector}\u{E0020}-\u{E007F}])[\s\p{Default_Ignorable_Code_Point}]$/u;
+
+/**
+ * Remove whitespace and invisible characters from both ends of a string.
+ * Works like `String.prototype.trim`, but also removes characters such as
+ * zero width spaces and direction marks, so a title made only of them
+ * becomes empty. Characters inside the string are kept, since some of them
+ * matter there, e.g. a zero width joiner in an emoji sequence or a zero
+ * width non-joiner in Persian text.
+ *
+ * @param text - String to trim
+ * @returns Trimmed string
+ */
+export function trimInvisible(text: string): string {
+	const chars = Array.from(text);
+	let start = 0;
+	let end = chars.length;
+
+	while (start < end && INVISIBLE_CHAR_REGEX.test(chars[start])) {
+		start++;
+	}
+	while (end > start && INVISIBLE_CHAR_REGEX.test(chars[end - 1])) {
+		end--;
+	}
+
+	return chars.slice(start, end).join('');
+}
+
 /**
  * Check if given 'artistTrack' object is empty. The object means empty
  * if its 'artist' and 'track' properties are undefined, null or empty.
