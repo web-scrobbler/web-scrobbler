@@ -3,7 +3,7 @@ export {};
 /** The site fills the album field with its own name while no single song of a mix is known. */
 const siteName = 'hearthis.at';
 
-const getMetadata = () => navigator.mediaSession?.metadata ?? null;
+const getMetadata = () => navigator.mediaSession.metadata;
 
 Connector.playerSelector = '.js-player';
 
