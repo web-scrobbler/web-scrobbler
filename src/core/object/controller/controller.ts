@@ -917,6 +917,7 @@ export default class Controller {
 		this.replayDetectionTimer.reset();
 		this.shouldHaveScrobbled = false;
 		this.forceScrobble = false;
+		this.scrobbleCacheId = null;
 
 		this.currentSong = null;
 	}
