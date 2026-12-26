@@ -176,27 +176,50 @@ export type SavedEdit = {
 };
 
 /**
+ * Check if saved data contains a value for every default key.
+ * @param data - Saved data
+ * @param defaults - Default values
+ * @returns Check result
+ */
+function hasAllKeys(
+	data: object | null | undefined,
+	defaults: object,
+): boolean {
+	return !!data && Object.keys(defaults).every((key) => key in data);
+}
+
+/**
  * Setup default options values.
- * This function is called on module init.
+ * This function is called on module init, which happens on every page load,
+ * so only write to storage if there are values missing.
  */
 async function setupDefaultConfigValues() {
-	const data = { ...DEFAULT_OPTIONS, ...(await options.get()) };
-
-	await options.set(data);
+	const savedOptions = await options.get();
+	if (!hasAllKeys(savedOptions, DEFAULT_OPTIONS)) {
+		await options.set({ ...DEFAULT_OPTIONS, ...savedOptions });
+	}
 	void options.debugLog([DISABLED_CONNECTORS]);
 
+	const savedConnectorOptions = await connectorsOptions.get();
 	const connectorData = {
 		...DEFAULT_CONNECTOR_OPTIONS,
-		...(await connectorsOptions.get()),
+		...savedConnectorOptions,
 	};
+	let hasAllConnectorOptions = true;
 	for (const connectorKey in DEFAULT_CONNECTOR_OPTIONS) {
 		const typedKey = connectorKey as keyof ConnectorOptions;
+		hasAllConnectorOptions &&= hasAllKeys(
+			savedConnectorOptions?.[typedKey],
+			DEFAULT_CONNECTOR_OPTIONS[typedKey],
+		);
 		connectorData[typedKey] = {
 			...DEFAULT_CONNECTOR_OPTIONS[typedKey],
 			...connectorData[typedKey],
 		};
 	}
-	await connectorsOptions.set(connectorData);
+	if (!hasAllConnectorOptions) {
+		await connectorsOptions.set(connectorData);
+	}
 
 	void connectorsOptions.debugLog();
 	void connectorsOverrideOptions.debugLog();
