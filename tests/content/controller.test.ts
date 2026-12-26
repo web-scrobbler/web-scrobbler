@@ -411,6 +411,55 @@ describe('onStateChanged', () => {
 		);
 	});
 
+	it('keeps the cache entry of an unrecognized song when the next song scrobbles', async () => {
+		mocks.pipelineProcess.mockImplementationOnce(async (song: Song) => {
+			song.flags.finishedProcessing = true;
+			return true;
+		});
+		const controller = await createController();
+
+		controller.onStateChanged(SONG_STATE);
+		await settle();
+		await vi.advanceTimersByTimeAsync(150_000);
+		await settle();
+
+		expect(scrobbleCache.pushScrobble).toHaveBeenCalledTimes(1);
+
+		controller.onStateChanged(NEW_SONG_STATE);
+		await settle();
+		await vi.advanceTimersByTimeAsync(250_000);
+		await settle();
+
+		expect(sentMessages('scrobble')).toHaveLength(1);
+		expect(scrobbleCache.deleteScrobbles).not.toHaveBeenCalled();
+	});
+
+	it('removes the cache entry once the same song scrobbles after a correction', async () => {
+		mocks.pipelineProcess.mockImplementationOnce(async (song: Song) => {
+			song.flags.finishedProcessing = true;
+			return true;
+		});
+		const controller = await createController();
+
+		controller.onStateChanged(SONG_STATE);
+		await settle();
+		await vi.advanceTimersByTimeAsync(100_000);
+		await settle();
+
+		await controller.setUserSongData({
+			artist: 'No Doubt',
+			track: 'Bathwater',
+			album: null,
+			albumArtist: null,
+		});
+		await settle();
+		await vi.advanceTimersByTimeAsync(100_000);
+		await settle();
+
+		expect(sentMessages('scrobble')).toHaveLength(1);
+		expect(scrobbleCache.deleteScrobbles).toHaveBeenCalledWith([1]);
+	});
+
 	it('skips podcasts when podcast scrobbling is off', async () => {
 		stubOptions({ [Options.SCROBBLE_PODCASTS]: false });
 		const controller = await createController();
