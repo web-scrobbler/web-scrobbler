@@ -1,8 +1,14 @@
 export {};
 
-Connector.playerSelector = '#jp_container_1';
-Connector.trackSelector = 'span.song';
-Connector.artistSelector = 'strong.artist';
-Connector.albumSelector = 'em.album';
-Connector.isPlaying = () =>
-	Util.getCSSPropertyFromSelectors('.jp-play', 'display') === 'none';
+const playerBar = '.cr-player';
+
+// The player element is replaced when navigating between pages
+Connector.playerSelector = '#root';
+
+Connector.trackSelector = `${playerBar} .cr-track-info__track-scrolling`;
+
+Connector.artistSelector = `${playerBar} .cr-track-info__artist-scrolling`;
+
+Connector.albumSelector = `${playerBar} .cr-track-info__album`;
+
+Connector.pauseButtonSelector = `${playerBar} .cr-play-pause[aria-pressed='true']`;
