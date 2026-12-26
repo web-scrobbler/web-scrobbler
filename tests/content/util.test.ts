@@ -508,6 +508,54 @@ const PROCESS_YT_VIDEO_TITLE_DATA = [
 		expected: { artist: 'Artist', track: 'Track Name' },
 	},
 	{
+		description: 'should not split at a separator inside parentheses',
+		args: ['Come Home (RE:CREATED VERSION)'],
+		expected: { artist: null, track: 'Come Home (RE:CREATED VERSION)' },
+	},
+	{
+		description: 'should not split at a separator inside square brackets',
+		args: ['Track Name [Live / Acoustic]'],
+		expected: { artist: null, track: 'Track Name [Live / Acoustic]' },
+	},
+	{
+		description: 'should not split at a separator inside nested brackets',
+		args: ['Track Name (Live [1999: Tour] - Remix)'],
+		expected: {
+			artist: null,
+			track: 'Track Name (Live [1999: Tour] - Remix)',
+		},
+	},
+	{
+		description:
+			'should not split at a separator inside full-width brackets',
+		args: ['Track（Live / Remix）［2024: Tour］'],
+		expected: {
+			artist: null,
+			track: 'Track（Live / Remix）［2024: Tour］',
+		},
+	},
+	{
+		description: 'should not split at a separator inside 【】',
+		args: ['Artist【Track / Subtitle】'],
+		expected: { artist: 'Artist', track: 'Track / Subtitle' },
+	},
+	{
+		description:
+			'should split at a separator outside brackets if there is also one inside',
+		args: ['Artist:Track (Radio - Edit)'],
+		expected: { artist: 'Artist', track: 'Track (Radio - Edit)' },
+	},
+	{
+		description: 'should split after brackets which contain a separator',
+		args: ['Artist (A/B) - Track'],
+		expected: { artist: 'Artist (A/B)', track: 'Track' },
+	},
+	{
+		description: 'should split at a separator after an unclosed bracket',
+		args: ['Artist (Live - Track'],
+		expected: { artist: 'Artist (Live', track: 'Track' },
+	},
+	{
 		description: 'should use title as track title',
 		args: ['Track Name'],
 		expected: { artist: null, track: 'Track Name' },
