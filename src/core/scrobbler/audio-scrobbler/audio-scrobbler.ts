@@ -243,26 +243,32 @@ export default abstract class AudioScrobbler extends BaseScrobbler<'LastFM'> {
 					);
 				}
 
-				// Songs may share a timestamp, so keep every index for each one
-				const timestampMap: Record<string, number[]> = {};
-				for (const [index, song] of batch.entries()) {
-					(timestampMap[song.metadata.startTimestamp.toString()] ??=
-						[]).push(index);
-				}
-
-				const results = new Array<ServiceCallResult>(batch.length).fill(
-					ServiceCallResult.ERROR_OTHER,
-				);
-				for (const scrobble of scrobbles.scrobble) {
-					const index = timestampMap[scrobble.timestamp]?.shift();
-					if (index !== undefined) {
-						results[index] =
-							scrobble.ignoredMessage.code === '0'
-								? ServiceCallResult.RESULT_OK
-								: ServiceCallResult.RESULT_IGNORE;
+				// Songs may share a timestamp, so keep every response code for each one
+				const ignoredCodes = new Map<string, string[]>();
+				for (const {
+					timestamp,
+					ignoredMessage,
+				} of scrobbles.scrobble) {
+					const key = String(timestamp);
+					const codes = ignoredCodes.get(key);
+					if (codes) {
+						codes.push(ignoredMessage.code);
+					} else {
+						ignoredCodes.set(key, [ignoredMessage.code]);
 					}
 				}
-				return results;
+
+				return batch.map((song) => {
+					const code = ignoredCodes
+						.get(song.metadata.startTimestamp.toString())
+						?.shift();
+					if (code === undefined) {
+						return ServiceCallResult.ERROR_OTHER;
+					}
+					return code === '0'
+						? ServiceCallResult.RESULT_OK
+						: ServiceCallResult.RESULT_IGNORE;
+				});
 			}
 			return new Array<ServiceCallResult>(batch.length).fill(
 				ServiceCallResult.ERROR_OTHER,
