@@ -22,4 +22,7 @@ Connector.trackArtSelector = `${RADIO} .lzr-tapa > img`;
 
 Connector.getUniqueID = () => Util.getTextFromSelectors(`${RADIO} .lzr-ws-id`);
 
-Connector.isPlaying = () => document.querySelector(RADIO) !== null;
+Connector.isPlaying = () => {
+	const button = document.querySelector('.lzr-acc button');
+	return button?.textContent?.includes('Dejar de escuchar') ?? false;
+};
