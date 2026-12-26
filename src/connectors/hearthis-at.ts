@@ -1,52 +1,25 @@
 export {};
 
-const trackDetails: {
-	artist: string | null;
-	track: string | null;
-	trackArt: string | null;
-	currentTime: number | null;
-} = {
-	artist: null,
-	track: null,
-	trackArt: null,
-	currentTime: null,
-};
+/** The site fills the album field with its own name while no single song of a mix is known. */
+const siteName = 'hearthis.at';
 
-Connector.playerSelector = '.micro-player';
+const getMetadata = () => navigator.mediaSession.metadata;
 
-const defaultStateChange = Connector.onStateChanged;
-Connector.onStateChanged = () => {
-	window.postMessage({ sender: 'web-scrobbler', type: 'update' }, '*');
-	defaultStateChange();
-};
-Connector.onScriptEvent = (e) => {
-	if (e.data.type === 'info') {
-		trackDetails.artist =
-			typeof e.data.artist === 'string' ? e.data.artist : null;
-		trackDetails.track =
-			typeof e.data.title === 'string' ? e.data.title : null;
-		trackDetails.trackArt =
-			typeof e.data.img === 'string' ? e.data.img : null;
+Connector.playerSelector = '.js-player';
 
-		if (typeof e.data.currentTime === 'number') {
-			trackDetails.currentTime = e.data.currentTime;
-		}
-		defaultStateChange();
-	}
-};
+Connector.pauseButtonSelector = '.js-player .pause_track';
 
-Connector.injectScript('connectors/hearthis-at-dom-inject.js');
-Connector.getTrack = () => trackDetails.track;
-Connector.getArtist = () => trackDetails.artist;
-Connector.getTrackArt = () => trackDetails.trackArt;
-Connector.getCurrentTime = () => trackDetails.currentTime;
+Connector.getTrack = () => getMetadata()?.title;
+
+Connector.getArtist = () => getMetadata()?.artist;
+
+Connector.getTrackArt = () => getMetadata()?.artwork.at(-1)?.src;
+
 Connector.getDuration = () => {
-	return (
-		Number(
-			document
-				.querySelector('.micro-player > .playing > a')
-				?.getAttribute('data-length') ?? 0,
-		) / 1000 || null
-	);
+	// While a song of a mix is shown, the only known duration is the one of the whole mix.
+	if (getMetadata()?.album !== siteName) {
+		return null;
+	}
+	const playing = document.querySelector('.sm2_playing[data-duration]');
+	return Number(playing?.getAttribute('data-duration')) || null;
 };
-Connector.playButtonSelector = '.play_track';
