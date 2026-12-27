@@ -30,16 +30,16 @@ export default class Pipeline {
 	async process(song: Song, connector: ConnectorMeta): Promise<boolean> {
 		// FIXME: Use another lock way
 		this.song = song;
-		this.song.flags.finishedProcessing = false;
+		song.flags.finishedProcessing = false;
 
 		try {
 			for (const processor of this.processors) {
 				await processor.process(song, connector);
 			}
-			this.song.flags.finishedProcessing = true;
+			song.flags.finishedProcessing = true;
 		} catch (err) {
 			// mark as done even though it errored.
-			this.song.flags.finishedProcessing = true;
+			song.flags.finishedProcessing = true;
 			throw err;
 		}
 

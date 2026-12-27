@@ -98,20 +98,21 @@ export default class Controller {
 	});
 
 	/**
-	 * Mutates this.currentSong to sync disallowed reason, and returns whether song should scrobble
+	 * Mutates the song to sync disallowed reason, and returns whether song should scrobble
 	 *
+	 * @param song - Song to check; callers that outlive a song change pass their own
 	 * @returns true if song should scrobble; false if disallowed.
 	 */
-	private async shouldScrobble(): Promise<boolean> {
+	private async shouldScrobble(song = this.currentSong): Promise<boolean> {
 		if (this.forceScrobble) {
 			return true;
 		}
 
-		if (!this.currentSong) {
+		if (!song) {
 			return false;
 		}
 
-		if (this.currentSong.parsed.scrobblingDisallowedReason) {
+		if (song.parsed.scrobblingDisallowedReason) {
 			return false;
 		}
 
@@ -120,13 +121,12 @@ export default class Controller {
 				this.connector.getChannelId?.(),
 			))
 		) {
-			this.currentSong.parsed.scrobblingDisallowedReason =
-				'ForbiddenChannel';
+			song.parsed.scrobblingDisallowedReason = 'ForbiddenChannel';
 			return false;
 		}
 
-		if (this.currentSong?.flags.hasBlockedTag) {
-			this.currentSong.parsed.scrobblingDisallowedReason = 'ForbiddenTag';
+		if (song.flags.hasBlockedTag) {
+			song.parsed.scrobblingDisallowedReason = 'ForbiddenTag';
 			return false;
 		}
 
@@ -433,7 +433,11 @@ export default class Controller {
 			}
 			case ControllerEvents.SongUnrecognized: {
 				const song = this.getCurrentSong();
-				if (!song || !(await this.shouldScrobble())) {
+				if (
+					!song ||
+					!(await this.shouldScrobble()) ||
+					this.currentSong !== song
+				) {
 					break;
 				}
 				const id = await this.tabId;
@@ -593,15 +597,16 @@ export default class Controller {
 		shouldShowNotification: boolean,
 	): Promise<void> {
 		this.assertSongIsPlaying();
-		if (!assertSongNotNull(this.currentSong)) {
+		const song = this.currentSong;
+		if (!assertSongNotNull(song)) {
 			return;
 		}
-		if (!this.currentSong.isValid()) {
+		if (!song.isValid()) {
 			throw new Error('No valid song is now playing');
 		}
 
 		// set love status optimistically, amend to revert if it were to fail.
-		this.currentSong.setLoveStatus(isLoved, true);
+		song.setLoveStatus(isLoved, true);
 		this.onSongUpdated();
 		try {
 			if (isLoved) {
@@ -612,13 +617,13 @@ export default class Controller {
 			await sendContentMessage({
 				type: 'toggleLove',
 				payload: {
-					song: this.currentSong.getCloneableData(),
+					song: song.getCloneableData(),
 					isLoved,
 					shouldShowNotification,
 				},
 			});
 		} catch {
-			this.currentSong.setLoveStatus(!isLoved, true);
+			song.setLoveStatus(!isLoved, true);
 		}
 
 		this.onSongUpdated();
@@ -678,13 +683,13 @@ export default class Controller {
 		 * This means user has actively changed it.
 		 * Change if option suggests so.
 		 */
-		this.currentSong.flags.isLovedInService = isLoved;
-		if (
-			await Options.getOption(
-				Options.AUTO_TOGGLE_LOVE,
-				this.connector.meta.id,
-			)
-		) {
+		const song = this.currentSong;
+		song.flags.isLovedInService = isLoved;
+		const isAutoToggle = await Options.getOption(
+			Options.AUTO_TOGGLE_LOVE,
+			this.connector.meta.id,
+		);
+		if (isAutoToggle && this.currentSong === song) {
 			if (
 				// do not show notification if:
 				// 1. song is already loved and is being toggled to love status
@@ -926,70 +931,61 @@ export default class Controller {
 	 * Process song using pipeline module.
 	 */
 	private async processSong(): Promise<void> {
-		if (!assertSongNotNull(this.currentSong)) {
+		const song = this.currentSong;
+		if (!assertSongNotNull(song)) {
 			return;
 		}
 		this.shouldHaveScrobbled = false;
 		this.forceScrobble = false;
 
-		if (await this.shouldScrobble()) {
+		const isAllowedToLoad = await this.shouldScrobble(song);
+		if (this.currentSong !== song) {
+			return;
+		}
+		if (isAllowedToLoad) {
 			this.setMode(ControllerMode.Loading);
 		} else {
 			this.setMode(ControllerMode.Disallowed);
 		}
 
 		if (
-			!(await this.pipeline.process(
-				this.currentSong,
-				this.connector.meta,
-			))
+			!(await this.pipeline.process(song, this.connector.meta)) ||
+			this.currentSong !== song
 		) {
 			return;
 		}
 
-		// we check if this.currentSong is not null again to prevent toString errors from calling null.toString();
-		if (!assertSongNotNull(this.currentSong)) {
-			return;
-		}
-
-		this.debugLog(
-			`Song finished processing: ${this.currentSong.toString()}`,
-		);
+		this.debugLog(`Song finished processing: ${song.toString()}`);
 
 		// Processing cleans this flag
-		this.currentSong.flags.isMarkedAsPlaying = false;
+		song.flags.isMarkedAsPlaying = false;
 
-		await this.updateTimers(this.currentSong.getDuration());
+		await this.updateTimers(song.getDuration());
+
+		const isAllowed = song.isValid() && (await this.shouldScrobble(song));
+		if (this.currentSong !== song) {
+			return;
+		}
 
 		/*
 		 * If the song is playing, mark it immediately;
 		 * otherwise will be flagged in isPlaying binding.
 		 */
-		if (!this.currentSong.isValid()) {
+		if (!song.isValid()) {
 			this.setSongNotRecognized();
-		} else if (!(await this.shouldScrobble())) {
+		} else if (!isAllowed) {
 			this.setMode(ControllerMode.Disallowed);
-		} else if (this.currentSong.parsed.isPlaying) {
+		} else if (song.parsed.isPlaying) {
 			/*
-			 * If the song is playing, mark it immediately;
-			 * otherwise will be flagged in isPlaying binding.
+			 * If playback timer is expired, then the extension
+			 * will scrobble song immediately, and there's no need
+			 * to set song as now playing. We should dispatch
+			 * a "now playing" event, though.
 			 */
-			if (!(await this.shouldScrobble())) {
-				this.setMode(ControllerMode.Disallowed);
-			} else if (this.currentSong.parsed.isPlaying) {
-				/*
-					* If playback timer is expired, then the extension
-					* will scrobble song immediately, and there's no need
-					* to set song as now playing. We should dispatch
-					a "now playing" event, though.
-					*/
-				if (!this.playbackTimer.isExpired()) {
-					void this.setSongNowPlaying();
-				} else {
-					this.dispatchEvent(ControllerEvents.SongNowPlaying);
-				}
+			if (!this.playbackTimer.isExpired()) {
+				void this.setSongNowPlaying();
 			} else {
-				this.setMode(ControllerMode.Base);
+				this.dispatchEvent(ControllerEvents.SongNowPlaying);
 			}
 		} else {
 			this.setSongNotRecognized();
@@ -1112,10 +1108,15 @@ export default class Controller {
 			return;
 		}
 
+		const song = this.currentSong;
 		const rawPercent = await Options.getOption(
 			Options.SCROBBLE_PERCENT,
 			this.connector.meta.id,
 		);
+		// the timers now belong to another song
+		if (this.currentSong !== song) {
+			return;
+		}
 		const percent = parseScrobblePercent(rawPercent);
 
 		const secondsToScrobble = getSecondsToScrobble(duration, percent);
@@ -1141,10 +1142,12 @@ export default class Controller {
 	 * now playing.
 	 */
 	private async setSongNowPlaying(): Promise<void> {
+		const song = this.currentSong;
 		if (
-			!assertSongNotNull(this.currentSong) ||
-			!this.currentSong.isValid() ||
-			!(await this.shouldScrobble())
+			!assertSongNotNull(song) ||
+			!song.isValid() ||
+			!(await this.shouldScrobble(song)) ||
+			this.currentSong !== song
 		) {
 			return;
 		}
@@ -1155,20 +1158,24 @@ export default class Controller {
 		 * which decides whether a song should be allowed to be played asynchronously.
 		 * For this reason we must check again here if the song is loading.
 		 */
-		if (!this.currentSong.flags.finishedProcessing) {
+		if (!song.flags.finishedProcessing) {
 			this.debugLog('Song set as loading');
 			this.setMode(ControllerMode.Loading);
 			return;
 		}
 
-		this.currentSong.flags.isMarkedAsPlaying = true;
+		song.flags.isMarkedAsPlaying = true;
 
 		const results = await sendContentMessage({
 			type: 'setNowPlaying',
 			payload: {
-				song: this.currentSong.getCloneableData(),
+				song: song.getCloneableData(),
 			},
 		});
+
+		if (this.currentSong !== song) {
+			return;
+		}
 
 		if (isAnyResult(results, ServiceCallResult.RESULT_OK)) {
 			this.debugLog('Song set as now playing');
@@ -1185,10 +1192,12 @@ export default class Controller {
 		this.playbackTimer.pause();
 		this.replayDetectionTimer.pause();
 
+		const song = this.currentSong;
 		if (
-			!assertSongNotNull(this.currentSong) ||
-			!this.currentSong.isValid() ||
-			!(await this.shouldScrobble())
+			!assertSongNotNull(song) ||
+			!song.isValid() ||
+			!(await this.shouldScrobble(song)) ||
+			this.currentSong !== song
 		) {
 			return;
 		}
@@ -1198,7 +1207,7 @@ export default class Controller {
 		await sendContentMessage({
 			type: 'setPaused',
 			payload: {
-				song: this.currentSong.getCloneableData(),
+				song: song.getCloneableData(),
 			},
 		});
 	}
@@ -1206,10 +1215,12 @@ export default class Controller {
 	private async setResumedPlaying(): Promise<void> {
 		this.isPaused = false;
 
+		const song = this.currentSong;
 		if (
-			!assertSongNotNull(this.currentSong) ||
-			!this.currentSong.isValid() ||
-			!(await this.shouldScrobble())
+			!assertSongNotNull(song) ||
+			!song.isValid() ||
+			!(await this.shouldScrobble(song)) ||
+			this.currentSong !== song
 		) {
 			return;
 		}
@@ -1218,7 +1229,7 @@ export default class Controller {
 		await sendContentMessage({
 			type: 'setResumedPlaying',
 			payload: {
-				song: this.currentSong.getCloneableData(),
+				song: song.getCloneableData(),
 			},
 		});
 	}
@@ -1262,28 +1273,26 @@ export default class Controller {
 	 *
 	 * @returns true if scrobble is failed; false if should scrobble
 	 */
-	private async saveFailedScrobble(): Promise<boolean> {
-		if (!assertSongNotNull(this.currentSong)) {
-			return true;
+	private async saveFailedScrobble(song: Song): Promise<boolean> {
+		let status;
+		if (!(await this.shouldScrobble(song))) {
+			status = ScrobbleStatus.DISALLOWED;
+		} else if (!song.isValid()) {
+			status = ScrobbleStatus.INVALID;
+		} else {
+			return false;
 		}
 
-		if (!(await this.shouldScrobble())) {
-			this.scrobbleCacheId = await scrobbleCache.pushScrobble({
-				song: this.currentSong.getCloneableData(),
-				status: ScrobbleStatus.DISALLOWED,
-			});
+		const cacheId = await scrobbleCache.pushScrobble({
+			song: song.getCloneableData(),
+			status,
+		});
+		// after a song change these belong to the new song
+		if (this.currentSong === song) {
+			this.scrobbleCacheId = cacheId;
 			this.shouldHaveScrobbled = true;
-			return true;
 		}
-		if (!this.currentSong.isValid()) {
-			this.scrobbleCacheId = await scrobbleCache.pushScrobble({
-				song: this.currentSong.getCloneableData(),
-				status: ScrobbleStatus.INVALID,
-			});
-			this.shouldHaveScrobbled = true;
-			return true;
-		}
-		return false;
+		return true;
 	}
 
 	/**
@@ -1292,16 +1301,22 @@ export default class Controller {
 	 * to be scrobbled.
 	 */
 	private async scrobbleSong(): Promise<void> {
-		if (!assertSongNotNull(this.currentSong)) {
+		// this song earned the scrobble, even if another one starts meanwhile
+		const song = this.currentSong;
+		if (!assertSongNotNull(song)) {
 			return;
 		}
+		// read now, a song change resets it
+		const cacheId = this.scrobbleCacheId;
 
-		if (await this.saveFailedScrobble()) {
+		if (await this.saveFailedScrobble(song)) {
 			return;
 		}
-		if (this.scrobbleCacheId) {
-			scrobbleCache.deleteScrobbles([this.scrobbleCacheId]);
-			this.scrobbleCacheId = null;
+		if (cacheId) {
+			scrobbleCache.deleteScrobbles([cacheId]);
+			if (this.currentSong === song) {
+				this.scrobbleCacheId = null;
+			}
 		}
 
 		// dont scrobble until user stopped editing.
@@ -1315,29 +1330,39 @@ export default class Controller {
 				};
 				this.eventEmitter.on('updateEditStatus', eventHandler);
 			});
+			// the user turned scrobbling off while we were waiting
+			if (!this.isEnabled) {
+				return;
+			}
 		}
 
 		const results = await sendContentMessage({
 			type: 'scrobble',
 			payload: {
-				songs: [this.currentSong.getCloneableData()],
+				songs: [song.getCloneableData()],
 				currentlyPlaying: true,
 			},
 		});
 
+		const isCurrent = this.currentSong === song;
 		if (isAnyResult(results[0], ServiceCallResult.RESULT_OK)) {
 			this.debugLog('Scrobbled successfully');
 
-			this.currentSong.flags.isScrobbled = true;
-			this.setMode(ControllerMode.Scrobbled);
-
-			this.onSongUpdated();
+			song.flags.isScrobbled = true;
+			if (isCurrent) {
+				this.setMode(ControllerMode.Scrobbled);
+				this.onSongUpdated();
+			}
 		} else if (areAllResults(results[0], ServiceCallResult.RESULT_IGNORE)) {
 			this.debugLog('Song is ignored by service');
-			this.setMode(ControllerMode.Ignored);
+			if (isCurrent) {
+				this.setMode(ControllerMode.Ignored);
+			}
 		} else {
 			this.debugLog('Scrobbling failed', 'warn');
-			this.setMode(ControllerMode.Err);
+			if (isCurrent) {
+				this.setMode(ControllerMode.Err);
+			}
 		}
 	}
 

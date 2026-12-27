@@ -1,7 +1,7 @@
 import '#/mocks/webextension-polyfill';
 
 import { expect, it, describe, vi, beforeEach, afterEach } from 'vitest';
-import type Song from '@/core/object/song';
+import Song from '@/core/object/song';
 
 const mocks = vi.hoisted(() => ({
 	sendContentMessage:
@@ -97,7 +97,9 @@ import * as ContentUtil from '@/core/content/util';
 import scrobbleCache from '@/core/storage/scrobble-cache';
 import { ServiceCallResult } from '@/core/object/service-call-result';
 import { ScrobbleStatus } from '@/core/storage/wrapper';
+import { setupContentListeners } from '@/util/communication';
 import type BaseConnector from '@/core/content/connector';
+import type Pipeline from '@/core/object/pipeline/pipeline';
 import type { State } from '@/core/types';
 
 /**
@@ -192,6 +194,63 @@ function markValid(song: Song) {
 	song.flags.finishedProcessing = true;
 	song.flags.isValid = true;
 	return true;
+}
+
+function markUnrecognized(song: Song) {
+	song.flags.finishedProcessing = true;
+	return Promise.resolve(true);
+}
+
+interface Deferred<T> {
+	promise: Promise<T>;
+	resolve: (value: T) => void;
+}
+
+// not Promise.withResolvers: the project targets the ES2022 lib
+function deferred<T>(): Deferred<T> {
+	let resolve!: (value: T) => void;
+	const promise = new Promise<T>((r) => {
+		resolve = r;
+	});
+	return { promise, resolve };
+}
+
+/**
+ * Make every message of the given type wait for a manual reply.
+ */
+function holdMessages(type: string) {
+	const replies: Deferred<unknown>[] = [];
+	mocks.sendContentMessage.mockImplementation((message) => {
+		if (message.type !== type) {
+			return defaultSendContentMessage(message);
+		}
+		const reply = deferred<unknown>();
+		replies.push(reply);
+		return reply.promise;
+	});
+	return replies;
+}
+
+/**
+ * Make the next blocklist lookup, and so `shouldScrobble`, wait.
+ */
+function holdBlocklistCheck() {
+	const check = deferred<boolean>();
+	mocks.shouldScrobbleChannel.mockReturnValueOnce(check.promise);
+	return check;
+}
+
+interface EditStateListener {
+	type: string;
+	fn: (isEditing: boolean) => void;
+}
+
+function setEditState(isEditing: boolean) {
+	// the mocked `contentListener` passes listeners through unchanged
+	const listeners = vi
+		.mocked(setupContentListeners)
+		.mock.calls.at(-1) as unknown as EditStateListener[];
+	listeners.find((item) => item.type === 'setEditState')?.fn(isEditing);
 }
 
 describe('onStateChanged', () => {
@@ -506,5 +565,312 @@ describe('onStateChanged', () => {
 
 		expect(controller.getMode()).toBe(ControllerMode.Skipped);
 		expect(sentMessages('setPaused')).toHaveLength(0);
+	});
+
+	describe('when the song changes while work is in flight', () => {
+		async function change(controller: Controller, state: State) {
+			controller.onStateChanged(state);
+			await settle();
+		}
+
+		it('does not mark the new song as scrobbled by a late scrobble reply', async () => {
+			const replies = holdMessages('scrobble');
+			const controller = await createController();
+			await change(controller, SONG_STATE);
+			await vi.advanceTimersByTimeAsync(100_000);
+
+			await change(controller, NEW_SONG_STATE);
+			replies[0].resolve([[ServiceCallResult.RESULT_OK]]);
+			await settle();
+
+			expect(controller.getMode()).toBe(ControllerMode.Playing);
+			expect(controller.getCurrentSong()?.flags.isScrobbled).toBe(false);
+		});
+
+		it('survives a reset while a scrobble is in flight', async () => {
+			const replies = holdMessages('scrobble');
+			const controller = await createController();
+			await change(controller, SONG_STATE);
+			await vi.advanceTimersByTimeAsync(100_000);
+
+			await change(controller, { isPlaying: false });
+			replies[0].resolve([[ServiceCallResult.RESULT_OK]]);
+			await settle();
+
+			expect(controller.getMode()).toBe(ControllerMode.Base);
+		});
+
+		it('scrobbles the previous song when the song changes during an edit', async () => {
+			const controller = await createController();
+			await change(controller, SONG_STATE);
+			await vi.advanceTimersByTimeAsync(99_000);
+			setEditState(true);
+			await vi.advanceTimersByTimeAsync(2_000);
+
+			await change(controller, NEW_SONG_STATE);
+			setEditState(false);
+			await settle();
+
+			expect(sentMessages('scrobble')).toHaveLength(1);
+			expect(sentMessages('scrobble')[0][0]).toMatchObject({
+				payload: { songs: [{ parsed: { track: 'Bathwater' } }] },
+			});
+		});
+
+		it('sends nothing if the connector is disabled during an edit', async () => {
+			const controller = await createController();
+			await change(controller, SONG_STATE);
+			await vi.advanceTimersByTimeAsync(99_000);
+			setEditState(true);
+			await vi.advanceTimersByTimeAsync(2_000);
+
+			controller.setEnabled(false);
+			setEditState(false);
+			await settle();
+
+			expect(sentMessages('scrobble')).toHaveLength(0);
+		});
+
+		it('does not love the new song after a late option read', async () => {
+			const controller = await createController();
+			await change(controller, SONG_STATE);
+			await controller.onLoveChanged(false); // first definitive state
+			await controller.onLoveChanged(false);
+			const option = deferred<boolean>();
+			stubOptions({ [Options.AUTO_TOGGLE_LOVE]: option.promise });
+			const changed = controller.onLoveChanged(true);
+
+			await change(controller, NEW_SONG_STATE);
+			option.resolve(true);
+			await changed;
+
+			expect(sentMessages('toggleLove')).toHaveLength(0);
+		});
+
+		it('does not revert the new song when a late love request fails', async () => {
+			const reply = deferred<void>();
+			mocks.sendContentMessage.mockImplementation(async (message) => {
+				if (message.type !== 'toggleLove') {
+					return defaultSendContentMessage(message);
+				}
+				await reply.promise;
+				throw new Error('request failed');
+			});
+			const controller = await createController();
+			await change(controller, SONG_STATE);
+			const toggled = controller.toggleLove(true, false);
+
+			await change(controller, NEW_SONG_STATE);
+			controller.getCurrentSong()?.setLoveStatus(true, true);
+			reply.resolve();
+			await toggled;
+
+			expect(controller.getCurrentSong()?.metadata.userloved).toBe(true);
+		});
+
+		it('ignores a late now playing reply for the previous song', async () => {
+			const replies = holdMessages('setNowPlaying');
+			const controller = await createController();
+			await change(controller, SONG_STATE);
+			await change(controller, NEW_SONG_STATE);
+
+			replies[0].resolve([ServiceCallResult.RESULT_OK]);
+			await settle();
+
+			expect(controller.getMode()).toBe(ControllerMode.Loading);
+			expect(sentMessages('showNowPlaying')).toHaveLength(0);
+		});
+
+		it('does not process the new song twice after a change during the first check', async () => {
+			const check = holdBlocklistCheck();
+			const controller = await createController();
+			mocks.pipelineProcess.mockClear();
+			await change(controller, SONG_STATE);
+
+			await change(controller, NEW_SONG_STATE);
+			check.resolve(true);
+			await settle();
+
+			expect(mocks.pipelineProcess).toHaveBeenCalledTimes(1);
+		});
+
+		it('survives a reset while timers are being updated', async () => {
+			const percent = deferred<number | undefined>();
+			stubOptions({ [Options.SCROBBLE_PERCENT]: percent.promise });
+			const controller = await createController();
+			await change(controller, SONG_STATE);
+
+			await change(controller, { isPlaying: false });
+			percent.resolve(undefined);
+			await settle();
+
+			expect(controller.getMode()).toBe(ControllerMode.Base);
+		});
+
+		it('does not apply the previous song duration or status to the new song', async () => {
+			const percent = deferred<number | undefined>();
+			stubOptions({ [Options.SCROBBLE_PERCENT]: percent.promise });
+			const controller = await createController();
+			await change(controller, SONG_STATE);
+
+			stubOptions({});
+			await change(controller, NEW_SONG_STATE);
+			percent.resolve(undefined);
+			await settle();
+
+			// the old song would scrobble at 100s, the new one at 200s
+			await vi.advanceTimersByTimeAsync(150_000);
+			expect(sentMessages('scrobble')).toHaveLength(0);
+			expect(sentMessages('setNowPlaying')).toHaveLength(1);
+		});
+
+		it('ignores a stale processing run for a restart of the same song', async () => {
+			const run = deferred<void>();
+			mocks.pipelineProcess
+				.mockImplementationOnce(async (song: Song) => {
+					await run.promise;
+					return markValid(song);
+				})
+				.mockReturnValueOnce(deferred<boolean>().promise);
+			const controller = await createController();
+			await change(controller, SONG_STATE);
+			await change(controller, { isPlaying: false });
+			await change(controller, SONG_STATE);
+
+			run.resolve();
+			await settle();
+
+			expect(controller.getMode()).toBe(ControllerMode.Loading);
+			expect(sentMessages('showSongNotRecognized')).toHaveLength(0);
+		});
+
+		it('scrobbles the previous song after a change during the scrobble check', async () => {
+			const controller = await createController();
+			await change(controller, SONG_STATE);
+			const check = holdBlocklistCheck();
+			await vi.advanceTimersByTimeAsync(100_000);
+
+			await change(controller, NEW_SONG_STATE);
+			check.resolve(true);
+			await settle();
+
+			expect(scrobbleCache.pushScrobble).not.toHaveBeenCalled();
+			expect(sentMessages('scrobble')).toHaveLength(1);
+			expect(sentMessages('scrobble')[0][0]).toMatchObject({
+				payload: { songs: [{ parsed: { track: 'Bathwater' } }] },
+			});
+		});
+
+		it('does not hand a late failed scrobble cache entry to the new song', async () => {
+			mocks.pipelineProcess.mockImplementationOnce(markUnrecognized);
+			const cacheId = deferred<number>();
+			vi.mocked(scrobbleCache.pushScrobble).mockReturnValueOnce(
+				cacheId.promise,
+			);
+			const controller = await createController();
+			await change(controller, SONG_STATE);
+			await vi.advanceTimersByTimeAsync(100_000);
+
+			await change(controller, NEW_SONG_STATE);
+			cacheId.resolve(1);
+			await vi.advanceTimersByTimeAsync(250_000);
+			await settle();
+
+			expect(sentMessages('scrobble')).toHaveLength(1);
+			expect(scrobbleCache.deleteScrobbles).not.toHaveBeenCalled();
+		});
+
+		it('removes the cache entry of a corrected song that changed during the check', async () => {
+			mocks.pipelineProcess.mockImplementationOnce(markUnrecognized);
+			const controller = await createController();
+			await change(controller, SONG_STATE);
+			await vi.advanceTimersByTimeAsync(100_000);
+
+			await controller.setUserSongData({
+				artist: 'No Doubt',
+				track: 'Bathwater',
+				album: null,
+				albumArtist: null,
+			});
+			// finish processing without firing the now overdue scrobble timer
+			for (let i = 0; i < 100; i++) {
+				await Promise.resolve();
+			}
+			const check = holdBlocklistCheck();
+			await settle();
+
+			await change(controller, NEW_SONG_STATE);
+			check.resolve(true);
+			await settle();
+
+			expect(scrobbleCache.deleteScrobbles).toHaveBeenCalledWith([1]);
+		});
+
+		it('does not pause the new song after a late pause check', async () => {
+			const controller = await createController();
+			await change(controller, SONG_STATE);
+			const check = holdBlocklistCheck();
+			await change(controller, { ...SONG_STATE, isPlaying: false });
+
+			await change(controller, NEW_SONG_STATE);
+			check.resolve(true);
+			await settle();
+
+			expect(controller.getMode()).toBe(ControllerMode.Playing);
+			expect(sentMessages('setPaused')).toHaveLength(0);
+		});
+
+		it('does not report the new song as resumed after a late resume check', async () => {
+			const controller = await createController();
+			await change(controller, SONG_STATE);
+			await change(controller, { ...SONG_STATE, isPlaying: false });
+			const check = holdBlocklistCheck();
+			await change(controller, SONG_STATE);
+
+			await change(controller, NEW_SONG_STATE);
+			check.resolve(true);
+			await settle();
+
+			expect(sentMessages('setResumedPlaying')).toHaveLength(0);
+		});
+
+		it('does not notify about an unrecognized song that was already left', async () => {
+			mocks.pipelineProcess.mockImplementationOnce(markUnrecognized);
+			mocks.shouldScrobbleChannel.mockResolvedValueOnce(true);
+			const check = holdBlocklistCheck();
+			const controller = await createController();
+			await change(controller, SONG_STATE);
+
+			await change(controller, { isPlaying: false });
+			check.resolve(true);
+			await settle();
+
+			expect(sentMessages('showSongNotRecognized')).toHaveLength(0);
+		});
+
+		it('does not mark the new song processed when an older pipeline run ends', async () => {
+			const { default: RealPipeline } = await vi.importActual<{
+				default: typeof Pipeline;
+			}>('@/core/object/pipeline/pipeline');
+			const pipeline = new RealPipeline();
+			const oldRun = deferred<void>();
+			const newRun = deferred<void>();
+			const runs = [oldRun.promise, newRun.promise];
+			Object.assign(pipeline, {
+				processors: [{ process: () => runs.shift() }],
+			});
+			const oldSong = new Song(SONG_STATE, CONNECTOR.meta);
+			const newSong = new Song(NEW_SONG_STATE, CONNECTOR.meta);
+
+			const oldResult = pipeline.process(oldSong, CONNECTOR.meta);
+			const newResult = pipeline.process(newSong, CONNECTOR.meta);
+			oldRun.resolve();
+
+			expect(await oldResult).toBe(false);
+			expect(newSong.flags.finishedProcessing).toBe(false);
+			expect(oldSong.flags.finishedProcessing).toBe(true);
+			newRun.resolve();
+			expect(await newResult).toBe(true);
+		});
 	});
 });
