@@ -48,7 +48,7 @@ Connector.getArtistTrack = () => {
 			// The artist/title box has two textNodes,
 			// so use those if we have them
 			return {
-				artist: elem.firstChild!.textContent,
+				artist: elem.firstChild?.textContent,
 				track: elem.lastChild!.textContent,
 			};
 		}
