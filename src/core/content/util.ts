@@ -807,6 +807,28 @@ export const ytTitleRegExps = [
 ];
 
 /**
+ * Replace every bracketed part of a string, brackets included, with underscores.
+ * The length stays the same, so an index in the result is valid in the input.
+ * @param str - Any string
+ * @returns String without bracketed text
+ */
+function maskBracketedText(str: string): string {
+	const innermostBrackets =
+		/\([^()]*\)|\[[^[\]]*\]|（[^（）]*）|［[^［］]*］|【[^【】]*】/g;
+
+	let masked = str;
+	let previous;
+	do {
+		previous = masked;
+		masked = masked.replace(innermostBrackets, (text) =>
+			'_'.repeat(text.length),
+		);
+	} while (masked !== previous);
+
+	return masked;
+}
+
+/**
  * Extract artist and track from Youtube video title.
  * @param videoTitle - Youtube video title
  * @returns Object containing artist and track fields
@@ -862,7 +884,11 @@ export function processYtVideoTitle(
 
 	// No match? Try splitting, then.
 	if (isArtistTrackEmpty({ artist, track })) {
-		({ artist, track } = splitArtistTrack(title));
+		const separator = findSeparator(maskBracketedText(title));
+		if (separator) {
+			artist = title.slice(0, separator.index);
+			track = title.slice(separator.index + separator.length);
+		}
 	}
 
 	// No match? Check for 【】
