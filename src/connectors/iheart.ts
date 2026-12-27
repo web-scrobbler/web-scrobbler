@@ -40,7 +40,7 @@ Connector.getTrackArt = () => {
 	const trackArtSelector = `${playerBar} img[alt="${artist}"]`;
 	const trackArtUrl = Util.extractImageUrlFromSelectors(trackArtSelector);
 
-	return trackArtUrl?.replace(/(?<=fit%28)\d{3}%2C\d{1,3}(?=%29)/, '400%2C0'); // larger image
+	return trackArtUrl?.replace(/(?<=%28)\d{2,3}(?=%2C\d{1,3}%29)/, '684'); // larger image
 };
 
 Connector.isTrackArtDefault = (url) => url?.includes('assets');
@@ -79,5 +79,5 @@ function renewTimeout() {
 	timeout = setTimeout(() => {
 		artistTrack = null;
 		Connector.onStateChanged();
-	}, 10000); // 10 second delay to mitigate frequent empty state on some stations
+	}, 5000); // 5 second delay to mitigate intermittent empty state on some stations
 }

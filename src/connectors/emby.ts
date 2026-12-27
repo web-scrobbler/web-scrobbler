@@ -9,12 +9,16 @@ Connector.trackArtSelector = [
 Connector.playerSelector = '.nowPlayingBar';
 
 Connector.artistSelector = [
+	// Emby >= 4.10
+	'.nowPlayingBarText > .textItems:nth-child(2) .textItem',
 	// Emby v4.6.7
 	'.nowPlayingBarText .secondaryText',
 	'.nowPlayingBarText .nowPlayingBarSecondaryText',
 ];
 
 Connector.trackSelector = [
+	// Emby >= 4.10
+	'.nowPlayingBarText > .textItems:first-child .textItem',
 	// Jellyfin v10.6.0 and newer
 	'.nowPlayingBarText div:nth-child(1)',
 	// Emby or Jellyfin v10.5.0 and older

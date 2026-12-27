@@ -11,6 +11,7 @@ updates:
     labels:
       - dependencies
       - maintenance
+      - patch-change
     versioning-strategy: increase
   - package-ecosystem: 'github-actions'
     directory: '/'
@@ -22,3 +23,4 @@ updates:
     labels:
       - dependencies
       - maintenance
+      - patch-change

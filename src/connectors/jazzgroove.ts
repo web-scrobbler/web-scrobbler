@@ -3,6 +3,7 @@ export {};
 const jgPlayer = '.jg-player';
 const jgSong = `${jgPlayer} .jg-song`;
 const filter = MetadataFilter.createFilter({
+	artist: [removeTraditional],
 	track: [
 		MetadataFilter.removeLive,
 		MetadataFilter.removeRemastered,
@@ -25,18 +26,28 @@ Connector.trackSelector = [
 Connector.trackArtSelector = `${jgSong} .jg-player__album-art__image`;
 
 Connector.isTrackArtDefault = () => {
-	const defaultImages = ['Mix1', 'Mix2', 'Dreams', 'Gems', 'Smooth'];
+	const defaultImages = [
+		'mix1',
+		'mix2',
+		'dreams',
+		'gems',
+		'christmas',
+		'goldentree',
+		'jazzed',
+		'smooth',
+	];
 
 	return defaultImages.some((image) =>
-		Connector.getTrackArt()?.includes(`${image}.jpg`),
+		Connector.getTrackArt()?.toLowerCase().includes(`${image}.jpg`),
 	);
 };
 
 Connector.scrobblingDisallowedReason = () => {
-	const jgRegex = /TJG|Jazz\s?Groove(.org)?/i;
+	const jgRegex = /Jazz\s?Groove(\.org)?|TJG|Donate/i;
 
 	if (
-		jgRegex.test(Connector.getArtist() ?? Connector.getTrack() ?? '') ||
+		Connector.getArtist()?.match(jgRegex) ||
+		Connector.getTrack()?.match(jgRegex) ||
 		Connector.isTrackArtDefault() // site ads play with default images
 	) {
 		return 'IsAd';
@@ -49,3 +60,7 @@ Connector.isPlaying = () =>
 	!Util.hasElementClass(jgPlayer, 'jg-player--paused');
 
 Connector.applyFilter(filter);
+
+function removeTraditional(text: string) {
+	return text.replace(/\/Traditional/gi, '');
+}

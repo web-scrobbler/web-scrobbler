@@ -83,9 +83,11 @@ function setupDesktopConnector() {
 		initPropertiesForFeedPlayer();
 	} else if (isDiscoverPage()) {
 		Util.debugLog('Init props for discover player');
+
 		initPropertiesForDiscoverPlayer();
 	} else if (isPlaylistPage()) {
 		Util.debugLog('Init props for playlist player');
+
 		initPropertiesForPlaylistPlayer();
 	} else {
 		Util.debugLog('Init props for home page');
@@ -136,36 +138,68 @@ function initGenericProperties() {
 	Connector.getOriginUrl = () => document.location.href.split('?')[0];
 }
 
+// Example: https://bandcamp.com/discover/neofolk?s=new
 function initPropertiesForDiscoverPlayer() {
 	bandcampFilter = bandcampFilter.extend(
 		MetadataFilter.createFilter({
 			artist: [removeByPrefix],
-			album: [removeFromPrefix],
+			albumArtist: [removeByPrefix],
 		}),
 	);
 
-	Connector.playerSelector = '.discover-player';
+	const playerBar = '.player-bar';
 
-	Connector.artistSelector = '.player-info a:nth-child(3)';
+	// Bandcamp fills MediaMetadata for any playback source; selectors below are used as fallback
+	Connector.useMediaSessionApi();
 
-	Connector.albumSelector = '.player-info a:nth-child(2)';
+	Connector.playerSelector = playerBar;
+	Connector.artistSelector = `${playerBar} .artist-name`;
+	Connector.albumArtistSelector = `${playerBar} .artist-name`;
+	Connector.trackSelector = `${playerBar} .title-text strong`;
+	// Progress is not rendered in the player bar on narrow windows
+	Connector.currentTimeSelector = `${playerBar} .track-progress span:first-of-type`;
+	Connector.durationSelector = `${playerBar} .track-progress span:last-of-type`;
 
-	Connector.trackSelector = '.player-info p';
+	Connector.isPlaying = () =>
+		document
+			.querySelector(`${playerBar} .play-pause-button`)
+			?.getAttribute('aria-label') === 'Pause';
 
-	Connector.trackArtSelector = 'img.cover';
-
-	Connector.durationSelector = '.playback-time.total';
-
-	Connector.currentTimeSelector = '.playback-time.current';
-
-	Connector.isPlaying = () => {
-		const playButton = document.querySelector(
-			'.player-top button.play-pause-button',
+	// player bar doesn't show an album, so take it from the results card via artwork ID
+	Connector.getAlbum = () => {
+		const artId = getArtId(
+			Util.extractImageUrlFromSelectors(`${playerBar} .track-meta img`),
 		);
-		return (
-			playButton !== null &&
-			playButton.querySelector('svg.pause-circle-outline-icon') !== null
+		const cards = [...document.querySelectorAll('.tralbum-card')];
+		const card =
+			cards.find(
+				(card) =>
+					artId !== null &&
+					getArtId(
+						card.querySelector<HTMLImageElement>('img')?.src,
+					) === artId,
+			) ??
+			// use card with "Pause" button as fallback
+			cards.find((card) =>
+				card.querySelector('.play-slot [aria-label="Pause"]'),
+			);
+
+		const link = card?.querySelector('a.stretch-link');
+		// Standalone tracks don't belong to an album
+		if (!link || link.getAttribute('href')?.includes('/track/')) {
+			return null;
+		}
+
+		return card?.querySelector('.title')?.textContent ?? null;
+	};
+
+	// Player bar only has a small thumbnail, request a larger version
+	Connector.getTrackArt = () => {
+		const thumbnail = Util.extractImageUrlFromSelectors(
+			`${playerBar} .track-meta img`,
 		);
+
+		return thumbnail?.replace(/_\d+(\.\w+)$/, '_5$1') ?? null;
 	};
 }
 
@@ -467,8 +501,13 @@ function removeByPrefix(text: string) {
 	return text.replace('by ', '');
 }
 
-function removeFromPrefix(text: string) {
-	return text.replace('from ', '');
+/**
+ * Get the artwork id from a Bandcamp image URL, which is shared between
+ * all sizes of the same image.
+ * Example: https://f4.bcbits.com/img/a0880620051_2.jpg -> a0880620051
+ */
+function getArtId(url: string | null | undefined) {
+	return url?.match(/\/(a\d+)_\d+\.\w+$/)?.[1] ?? null;
 }
 
 function removePreOrderSuffix(text: string) {

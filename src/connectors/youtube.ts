@@ -6,7 +6,7 @@ export {};
  * Quick links to debug and test the connector:
  *
  * https://www.youtube.com/watch?v=WA3hL4hDx9c - auto-generated music video
- * The connector should get info via `getTrackInfoFromDescription` function
+ * The connector should get info via `getTopicArtistTrackFromDescription` function
  *
  * https://www.youtube.com/watch?v=eYLbteOm42k - video with chapters available
  * The connector should get info via `getTrackInfoFromChapters` function
@@ -83,7 +83,7 @@ const trackInfoGetters: (() =>
 	| TrackInfoWithAlbum)[] = [
 	getTrackInfoFromChapters,
 	getTrackInfoFromYoutubeMusic,
-	getTrackInfoFromDescription,
+	getTopicArtistTrackFromDescription,
 	getTrackInfoFromTitle,
 ];
 
@@ -197,6 +197,13 @@ Connector.getUniqueID = () => {
 Connector.scrobblingDisallowedReason = () => {
 	if (document.querySelector('.ad-showing')) {
 		return 'IsAd';
+	}
+
+	if (
+		window.location.pathname !== '/watch' &&
+		!document.querySelector('ytd-miniplayer[active]')
+	) {
+		return 'Other';
 	}
 
 	// Workaround to prevent scrobbling the video opened in a background tab.
@@ -386,14 +393,14 @@ function getVideoDescription() {
 	return Util.getTextFromSelectors(videoDescriptionSelector)?.trim() ?? null;
 }
 
-function getTrackInfoFromDescription() {
+function getTopicArtistTrackFromDescription() {
 	const description = getVideoDescription();
 	if (currentVideoDescription === description) {
 		return artistTrackFromDescription;
 	}
 
 	currentVideoDescription = description;
-	artistTrackFromDescription = Util.parseYtVideoDescription(description);
+	artistTrackFromDescription = Util.parseYtTopicVideoDescription(description);
 
 	return artistTrackFromDescription;
 }
@@ -516,7 +523,11 @@ function getTrackInfoFromTitle(): ArtistTrackInfo {
 		Util.getTextFromSelectors(videoTitleSelector),
 	);
 	if (!artist) {
-		artist = Util.getTextFromSelectors(channelNameSelector);
+		const channelName = Util.getTextFromSelectors(channelNameSelector);
+		const re =
+			// eslint-disable-next-line no-irregular-whitespace
+			/^(?:Mavzu|Тема|الموضوع|ਵਿਸ਼ਾ)\s[–-]\s|(?:(?:\s[-—–]|[:՝])\s(?:Onderwerp|Mövzu|Topik|tema|Tema|téma|Emne|Thema|teema|Topic|gaia|Paksa|Sujet|Isihloko|Efni|Mada|tēma|téma|emne|temat|Tópico|Subiect|aihekanava|Ämne|Chủ đề|Konu|тэма|Тема|Тақырып|Сэдэв|тема|Θέμα|թեմա|נושא|موضوع|عنوان|विषय|বিষয়বস্তু|বিষয়|મુદ્દો|ବିଷୟ|தலைப்பு|అంశం|ವಿಷಯ|വിഷയം|මාතෘකාව|หัวข้อ|ຫົວ​ຂໍ້|ခေါင်းစဉ်|თემა|ርዕስ|ប្រធាន​បទ|主题|主題|トピック|주제)|\s\(tema\))$/;
+		artist = channelName?.replace(re, '') ?? null;
 	}
 
 	return { artist, track };

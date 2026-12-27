@@ -1,6 +1,7 @@
 'use strict';
 
 import { ServiceCallResult } from '@/core/object/service-call-result';
+import { SCROBBLE_BATCH_LIMIT } from '@/core/scrobbler/constants';
 import type { BaseSong } from '@/core/object/song';
 import * as Util from '@/util/util';
 import { getExtensionVersion } from '@/util/util-browser';
@@ -21,6 +22,35 @@ import { sendContentMessage } from '@/util/communication';
 const listenBrainzTokenPage = 'https://listenbrainz.org/settings/';
 const baseUrl = 'https://api.listenbrainz.org/1';
 const apiUrl = `${baseUrl}/submit-listens`;
+
+/**
+ * Get the address to send listens to for a user-defined API URL.
+ * People usually enter the address of the API, as ListenBrainz-compatible
+ * servers show it, so add the endpoint to it. Any other path is used as is,
+ * because some servers accept listens on a path of their own.
+ *
+ * @param userApiUrl - URL as entered by the user
+ * @returns URL of the submit-listens endpoint
+ */
+function getSubmitUrl(userApiUrl: string): string {
+	let url: URL;
+	try {
+		url = new URL(userApiUrl);
+	} catch {
+		return userApiUrl;
+	}
+
+	const path = url.pathname.replace(/\/+$/, '');
+	if (path.endsWith('/1')) {
+		url.pathname = `${path}/submit-listens`;
+	} else if (path === '' || path.endsWith('/apis/listenbrainz')) {
+		url.pathname = `${path}/1/submit-listens`;
+	} else {
+		return userApiUrl;
+	}
+	return url.toString();
+}
+
 export default class ListenBrainzScrobbler extends BaseScrobbler<'ListenBrainz'> {
 	declare public userApiUrl: string;
 	declare public userToken: string;
@@ -191,15 +221,15 @@ export default class ListenBrainzScrobbler extends BaseScrobbler<'ListenBrainz'>
 
 		const params = {
 			listen_type: currentlyPlaying ? 'single' : 'import',
-			payload: songs.slice(0, 50).map((song) => ({
+			payload: songs.slice(0, SCROBBLE_BATCH_LIMIT).map((song) => ({
 				listened_at: song.metadata.startTimestamp,
 				track_metadata: this.makeTrackMetadata(song),
 			})),
 		} as ListenBrainzParams;
 		const res = await this.sendScrobbleRequest(params, sessionID);
-		return new Array<ServiceCallResult>(Math.min(songs.length, 50)).fill(
-			res,
-		);
+		return new Array<ServiceCallResult>(
+			Math.min(songs.length, SCROBBLE_BATCH_LIMIT),
+		).fill(res);
 	}
 
 	/** @override */
@@ -296,8 +326,8 @@ export default class ListenBrainzScrobbler extends BaseScrobbler<'ListenBrainz'>
 		try {
 			response = await Util.timeoutPromise(timeout, promise);
 			result = (await response.json()) as T;
-		} catch {
-			this.debugLog('Error while sending request', 'error');
+		} catch (e) {
+			this.debugLog(`Error while sending request: ${e}`, 'error');
 			throw new Error(ServiceCallResult.ERROR_OTHER);
 		}
 
@@ -321,7 +351,7 @@ export default class ListenBrainzScrobbler extends BaseScrobbler<'ListenBrainz'>
 	): Promise<ServiceCallResult> {
 		const result = await this.listenBrainzApi(
 			'POST',
-			this.userApiUrl || apiUrl,
+			this.userApiUrl ? getSubmitUrl(this.userApiUrl) : apiUrl,
 			params,
 			sessionID,
 		);
