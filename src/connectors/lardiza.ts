@@ -24,5 +24,5 @@ Connector.getUniqueID = () => Util.getTextFromSelectors(`${RADIO} .lzr-ws-id`);
 
 Connector.isPlaying = () => {
 	const button = document.querySelector('.lzr-acc button');
-	return button?.textContent?.includes('Dejar de escuchar') ?? false;
+	return button?.textContent.includes('Dejar de escuchar') ?? false;
 };
