@@ -20,35 +20,50 @@ import { sendContentMessage } from '@/util/communication';
  */
 
 const listenBrainzTokenPage = 'https://listenbrainz.org/settings/';
-const baseUrl = 'https://api.listenbrainz.org/1';
-const apiUrl = `${baseUrl}/submit-listens`;
+const defaultApiUrl = 'https://api.listenbrainz.org/1';
 
 /**
- * Get the address to send listens to for a user-defined API URL.
- * People usually enter the address of the API, as ListenBrainz-compatible
- * servers show it, so add the endpoint to it. Any other path is used as is,
- * because some servers accept listens on a path of their own.
+ * Get the URL to send a request to. People enter the address of a server, of
+ * its API or of its submit-listens endpoint. Any other URL is only used for
+ * listens, because some servers accept those on a path of their own.
  *
  * @param userApiUrl - URL as entered by the user
- * @returns URL of the submit-listens endpoint
+ * @param path - endpoint of the API
+ * @returns URL to request
+ * @throws if the endpoint cannot be found from the URL
  */
-function getSubmitUrl(userApiUrl: string): string {
-	let url: URL;
-	try {
-		url = new URL(userApiUrl);
-	} catch {
-		return userApiUrl;
+function getRequestUrl(userApiUrl: string, path: string): string {
+	if (!userApiUrl) {
+		return `${defaultApiUrl}${path}`;
 	}
 
-	const path = url.pathname.replace(/\/+$/, '');
-	if (path.endsWith('/1')) {
-		url.pathname = `${path}/submit-listens`;
-	} else if (path === '' || path.endsWith('/apis/listenbrainz')) {
-		url.pathname = `${path}/1/submit-listens`;
-	} else {
+	// Validate that user-provided URLs only use http/https schemes
+	try {
+		const urlObj = new URL(userApiUrl);
+		if (!['http:', 'https:'].includes(urlObj.protocol)) {
+			throw new Error(ServiceCallResult.ERROR_OTHER);
+		}
+	} catch {
+		// Allow URLs without scheme (will be treated as custom endpoints)
+	}
+
+	let apiUrl = userApiUrl
+		.trim()
+		.replace(/[?#].*$/, '')
+		.replace(/\/+$/, '')
+		.replace(/\/1\/submit-listens$/, '/1');
+	// a server without a path, or an API address that lacks the version
+	if (/^https?:\/\/[^/]+$|\/apis\/listenbrainz$/i.test(apiUrl)) {
+		apiUrl += '/1';
+	}
+	if (apiUrl.endsWith('/1')) {
+		return `${apiUrl}${path}`;
+	}
+	// a custom URL is the submit endpoint itself
+	if (path === '/submit-listens') {
 		return userApiUrl;
 	}
-	return url.toString();
+	throw new Error(ServiceCallResult.ERROR_OTHER);
 }
 
 export default class ListenBrainzScrobbler extends BaseScrobbler<'ListenBrainz'> {
@@ -252,7 +267,7 @@ export default class ListenBrainzScrobbler extends BaseScrobbler<'ListenBrainz'>
 		try {
 			lookupResult = await this.listenBrainzApi<MetadataLookup>(
 				'GET',
-				`${baseUrl}/metadata/lookup?${lookupRequestParams.toString()}`,
+				`/metadata/lookup?${lookupRequestParams.toString()}`,
 				null,
 				null,
 			);
@@ -279,7 +294,7 @@ export default class ListenBrainzScrobbler extends BaseScrobbler<'ListenBrainz'>
 		};
 		const loveResult = await this.listenBrainzApi(
 			'POST',
-			`${baseUrl}/feedback/recording-feedback`,
+			'/feedback/recording-feedback',
 			loveRequestBody,
 			sessionID,
 		);
@@ -298,7 +313,7 @@ export default class ListenBrainzScrobbler extends BaseScrobbler<'ListenBrainz'>
 		T extends Record<string, unknown> = Record<string, unknown>,
 	>(
 		method: string,
-		url: string,
+		path: string,
 		body: ListenBrainzParams | null,
 		sessionID: string | null,
 	): Promise<T> {
@@ -317,7 +332,10 @@ export default class ListenBrainzScrobbler extends BaseScrobbler<'ListenBrainz'>
 			(requestInfo.headers as Record<string, string>).Authorization =
 				`Token ${sessionID}`;
 		}
-		const promise = fetch(url, requestInfo);
+		const promise = fetch(
+			getRequestUrl(this.userApiUrl, path),
+			requestInfo,
+		);
 		const timeout = this.REQUEST_TIMEOUT;
 
 		let result: T | null = null;
@@ -351,7 +369,7 @@ export default class ListenBrainzScrobbler extends BaseScrobbler<'ListenBrainz'>
 	): Promise<ServiceCallResult> {
 		const result = await this.listenBrainzApi(
 			'POST',
-			this.userApiUrl ? getSubmitUrl(this.userApiUrl) : apiUrl,
+			'/submit-listens',
 			params,
 			sessionID,
 		);
