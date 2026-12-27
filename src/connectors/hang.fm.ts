@@ -49,7 +49,7 @@ Connector.getArtistTrack = () => {
 			// so use those if we have them
 			return {
 				artist: elem.firstChild?.textContent,
-				track: elem.lastChild!.textContent,
+				track: elem.lastChild?.textContent,
 			};
 		}
 
