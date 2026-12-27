@@ -1,6 +1,7 @@
 'use strict';
 
 import { ServiceCallResult } from '@/core/object/service-call-result';
+import { SCROBBLE_BATCH_LIMIT } from '@/core/scrobbler/constants';
 import type { BaseSong } from '@/core/object/song';
 import { timeoutPromise } from '@/util/util';
 import type { SessionData } from '@/core/scrobbler/base-scrobbler';
@@ -91,7 +92,7 @@ export default class MalojaScrobbler extends BaseScrobbler<'Maloja'> {
 	/** @override */
 	public async scrobble(songs: BaseSong[]): Promise<ServiceCallResult[]> {
 		const resultArray: Promise<ServiceCallResult>[] = [];
-		for (const song of songs.slice(0, 50)) {
+		for (const song of songs.slice(0, SCROBBLE_BATCH_LIMIT)) {
 			const songData = this.makeTrackMetadata(song);
 			resultArray.push(this.sendRequest(songData, this.userToken));
 		}

@@ -1,6 +1,7 @@
 'use strict';
 
 import { ServiceCallResult } from '@/core/object/service-call-result';
+import { SCROBBLE_BATCH_LIMIT } from '@/core/scrobbler/constants';
 import type { BaseSong } from '@/core/object/song';
 import * as Util from '@/util/util';
 import { getExtensionVersion } from '@/util/util-browser';
@@ -191,15 +192,15 @@ export default class ListenBrainzScrobbler extends BaseScrobbler<'ListenBrainz'>
 
 		const params = {
 			listen_type: currentlyPlaying ? 'single' : 'import',
-			payload: songs.slice(0, 50).map((song) => ({
+			payload: songs.slice(0, SCROBBLE_BATCH_LIMIT).map((song) => ({
 				listened_at: song.metadata.startTimestamp,
 				track_metadata: this.makeTrackMetadata(song),
 			})),
 		} as ListenBrainzParams;
 		const res = await this.sendScrobbleRequest(params, sessionID);
-		return new Array<ServiceCallResult>(Math.min(songs.length, 50)).fill(
-			res,
-		);
+		return new Array<ServiceCallResult>(
+			Math.min(songs.length, SCROBBLE_BATCH_LIMIT),
+		).fill(res);
 	}
 
 	/** @override */

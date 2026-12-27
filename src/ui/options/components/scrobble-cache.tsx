@@ -20,10 +20,8 @@ import browser from 'webextension-polyfill';
 import type { ModalType } from './modal-type';
 import savedEdits from '@/core/storage/saved-edits';
 import SavedEditsModel from '@/core/storage/saved-edits.model';
-import {
-	SCROBBLE_BATCH_LIMIT,
-	scrobbleMultipleFromCache,
-} from './scrobble-cache-batch';
+import { SCROBBLE_BATCH_LIMIT } from '@/core/scrobbler/constants';
+import { scrobbleMultipleFromCache } from './scrobble-cache-batch';
 import { debugLog } from '@/core/util/debug';
 
 const [scrobbles, setScrobbles] = createResource(
