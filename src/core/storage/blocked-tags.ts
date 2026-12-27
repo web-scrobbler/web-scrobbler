@@ -153,15 +153,17 @@ export default class BlockedTags {
 		const artist = song.getArtist();
 		const track = song.getTrack();
 
-		if (!data || !artist || !data[artist] || !track) {
+		if (!data || !artist || !track) {
 			return result;
 		}
-		if (data[artist].disabled) {
+		if (data[artist]?.disabled) {
 			result.artist = true;
 		}
-		if (data[artist].tracks[track]) {
+		if (data[artist]?.tracks[track]) {
 			result.track = true;
 		}
+		// Albums are stored under the album artist, so the track artist
+		// may not have an entry of its own.
 		const albumArtist = song.getAlbumArtist() || artist;
 		const album = song.getAlbum();
 		if (!album || !data[albumArtist]?.albums[album]) {
