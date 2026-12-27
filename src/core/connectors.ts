@@ -1693,7 +1693,7 @@ export default <ConnectorMeta[]>[
 	{
 		label: 'livephish.com',
 		matches: ['*://plus.livephish.com/*'],
-		js: 'livephish.js',
+		js: 'nugs.js',
 		id: 'livephish.com',
 	},
 	{
