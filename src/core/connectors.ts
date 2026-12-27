@@ -2673,4 +2673,10 @@ export default <ConnectorMeta[]>[
 		js: 'abc-listen.js',
 		id: 'abc-listen',
 	},
+	{
+		label: 'Liggr.tv',
+		matches: ['*://liggr.tv/*'],
+		js: 'liggr.js',
+		id: 'liggr',
+	},
 ];
