@@ -2530,6 +2530,12 @@ export default <ConnectorMeta[]>[
 		id: 'soundscout',
 	},
 	{
+		label: 'Hangout FM',
+		matches: ['*://hang.fm/*'],
+		js: 'hang.fm.js',
+		id: 'hangfm',
+	},
+	{
 		label: 'unrlsd',
 		matches: ['*://*.unrlsd.app/*', '*://unrlsd.app/*'],
 		js: 'unrlsd.js',
