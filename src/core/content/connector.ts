@@ -476,7 +476,7 @@ export default class BaseConnector {
 	private defaultFilter = MetadataFilter.createFilter(
 		MetadataFilter.createFilterSetForFields(
 			['artist', 'track', 'album', 'albumArtist'],
-			[(text) => text.trim(), MetadataFilter.replaceNbsp],
+			[Util.trimInvisible, MetadataFilter.replaceNbsp],
 		),
 	);
 
