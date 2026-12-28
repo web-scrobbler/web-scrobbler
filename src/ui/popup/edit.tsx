@@ -60,6 +60,12 @@ export default function Edit(props: { tab: Resource<ManagerTab> }) {
 	}
 	const observer = new ResizeObserver(resizeWindow);
 
+	/*
+	 * Tells the controller every second that the user is still editing,
+	 * so it holds the scrobble back until the edit is done.
+	 */
+	let editStateInterval: ReturnType<typeof setInterval> | undefined;
+
 	onMount(() => {
 		setTrack(clonedSong()!.getTrack() ?? '');
 		setArtist(clonedSong()!.getArtist() ?? '');
@@ -79,18 +85,17 @@ export default function Edit(props: { tab: Resource<ManagerTab> }) {
 		}
 		observer.observe(nowplaying);
 
-		const interval = setInterval(() => {
+		editStateInterval = setInterval(() => {
 			sendBackgroundMessage(props.tab()?.tabId ?? -1, {
 				type: 'setEditState',
 				payload: true,
 			});
 		}, 1000);
-		return () => {
-			clearInterval(interval);
-		};
 	});
 
 	onCleanup(() => {
+		// Solid ignores a function returned from onMount, so stop it here.
+		clearInterval(editStateInterval);
 		sendBackgroundMessage(props.tab()?.tabId ?? -1, {
 			type: 'setEditState',
 			payload: false,
