@@ -28,6 +28,11 @@ export async function scrobbleMultipleFromCache(scrobbles: CacheScrobble[]) {
 		}
 	} catch (err) {
 		debugLog(err, 'error');
+		// The background re-caches what it processes; it failed, so restore.
+		// Sequential, as each push rewrites the whole cache.
+		for (const scrobble of scrobblesLimited) {
+			await scrobbleCache.pushScrobble(scrobble);
+		}
 	}
 	return {
 		selected: scrobbles.length,
