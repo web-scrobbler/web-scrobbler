@@ -7,13 +7,14 @@ describe('Bandcamp connector', () => {
 		vi.resetModules();
 	});
 
-	async function loadMobileFilter() {
+	async function loadMobileFilter(lang: string) {
 		const applyFilter =
 			vi.fn<(filter: MetadataFilter.MetadataFilter) => void>();
 
 		vi.stubGlobal('Connector', { applyFilter });
 		vi.stubGlobal('MetadataFilter', MetadataFilter);
 		vi.stubGlobal('document', {
+			documentElement: { lang },
 			querySelector: (selector: string) =>
 				selector === 'main#p-tralbum-page' ? {} : null,
 		});
@@ -23,40 +24,43 @@ describe('Bandcamp connector', () => {
 		return applyFilter.mock.calls[0][0];
 	}
 
-	it('removes the Spanish prefix from the artist on the mobile page', async () => {
-		const filter = await loadMobileFilter();
+	it.each([
+		['en', 'by'],
+		['de', 'von'],
+		['fr', 'par'],
+		['es', 'de'],
+		['pt', 'de'],
+	])(
+		'removes the %s prefix "%s" from the artist and album artist',
+		async (lang, prefix) => {
+			const filter = await loadMobileFilter(lang);
+			const text = `${prefix} Nurse With Wound`;
 
-		expect(filter.filterField('artist', 'de Nurse With Wound')).toBe(
-			'Nurse With Wound',
-		);
-	});
+			expect(filter.filterField('artist', text)).toBe('Nurse With Wound');
+			expect(filter.filterField('albumArtist', text)).toBe(
+				'Nurse With Wound',
+			);
+		},
+	);
 
-	it('removes the English prefix from the artist on the mobile page', async () => {
-		const filter = await loadMobileFilter();
+	it('removes only the prefix of the site language', async () => {
+		const japanese = await loadMobileFilter('ja');
+		expect(japanese.filterField('artist', 'de Kift')).toBe('de Kift');
 
-		expect(filter.filterField('artist', 'by Nurse With Wound')).toBe(
-			'Nurse With Wound',
-		);
-	});
-
-	it('removes the prefix from the album artist on the mobile page', async () => {
-		const filter = await loadMobileFilter();
-
-		expect(filter.filterField('albumArtist', 'de Nurse With Wound')).toBe(
-			'Nurse With Wound',
-		);
+		vi.resetModules();
+		const english = await loadMobileFilter('en');
+		expect(english.filterField('artist', 'de Kift')).toBe('de Kift');
 	});
 
 	it('removes the prefix only once and only at the start', async () => {
-		const filter = await loadMobileFilter();
-
-		expect(filter.filterField('artist', 'Baby Keem')).toBe('Baby Keem');
-		expect(filter.filterField('artist', 'Stand by Me Band')).toBe(
+		const english = await loadMobileFilter('en');
+		expect(english.filterField('artist', 'Baby Keem')).toBe('Baby Keem');
+		expect(english.filterField('artist', 'Stand by Me Band')).toBe(
 			'Stand by Me Band',
 		);
-		expect(filter.filterField('artist', 'by De La Soul')).toBe(
-			'De La Soul',
-		);
-		expect(filter.filterField('artist', 'de de Kift')).toBe('de Kift');
+
+		vi.resetModules();
+		const spanish = await loadMobileFilter('es');
+		expect(spanish.filterField('artist', 'de de Kift')).toBe('de Kift');
 	});
 });
