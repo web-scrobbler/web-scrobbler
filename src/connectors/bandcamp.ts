@@ -34,6 +34,7 @@ function setupMobileConnector() {
 	bandcampFilter = bandcampFilter.extend(
 		MetadataFilter.createFilter({
 			artist: [removeByPrefix],
+			albumArtist: [removeByPrefix],
 		}),
 	);
 
@@ -498,7 +499,8 @@ function getData(selector: string, attr: string) {
 }
 
 function removeByPrefix(text: string) {
-	return text.replace('by ', '');
+	// "by" in English, "de" in Spanish
+	return text.replace(/^(by|de)\s/, '');
 }
 
 /**
