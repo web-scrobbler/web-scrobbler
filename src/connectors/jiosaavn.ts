@@ -1,11 +1,11 @@
 export {};
 
 const playerBar = '.c-player';
-const artistSelector = `${playerBar} figcaption > p > a`;
+const artistSelector = `${playerBar} figcaption > p a`;
 
 Connector.playerSelector = playerBar;
 
-Connector.trackSelector = `${playerBar} figcaption > h4 > a`;
+Connector.trackSelector = `${playerBar} figcaption > h2 > a`;
 
 Connector.getArtist = () => {
 	const artistElements = document.querySelectorAll(artistSelector);
