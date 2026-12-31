@@ -4,12 +4,13 @@ export {};
 	Since BiliBili is a video site, accurately scrobbling song information from the title can be challenging.
 	However, people often include the artist's name and track title in the video tags.
 
-	Therefore, this connector uses tags to identify artist and track information and determines whether we should scrobble this video.
+	Therefore, this connector uses tags and video metadata to identify artist and track information
+	and determines whether we should scrobble this video.
 	The video title is then used to determine which tag is most likely to contain the artist or track name.
 */
 
 /**
- * Quick link to debug and test the connector: https://www.bilibili.com/video/BV1LW4y1g7kN
+ * Quick link to debug and test the connector: https://www.bilibili.com/video/BV1sy7VzrESV
  *
  * the scrobble info will shown beside the video info, under the video title.
  *
@@ -18,14 +19,54 @@ export {};
  * if the video has no track or artist related tag, this connector will try grepping it from video title
  */
 
+interface BilibiliApiTag {
+	tag_name?: string;
+	tag_type?: string;
+	music_id?: string;
+}
+
+interface BilibiliViewDetailResponse {
+	code?: number;
+	data?: {
+		View?: {
+			title?: string;
+			tid?: number;
+			tid_v2?: number;
+			owner?: { name?: string; mid?: number };
+		};
+		Tags?: BilibiliApiTag[];
+	};
+}
+
+interface CachedVideoMeta {
+	status: 'loading' | 'ready' | 'error';
+	failedAt: number | null;
+	title: string | null;
+	uploader: string | null;
+	uploaderId: string | null;
+	tags: string[];
+	bgmTag: string | null;
+	tid: number | null;
+	tidV2: number | null;
+}
+
 /**
  * selectors used by this connector
  */
-const videoTitleSelector = '.video-title';
+const videoTitleSelectors = [
+	'.video-title',
+	'.video-toobar_title',
+	'.bpx-player-top-left-title',
+];
 const videoSelector = 'video';
 const tagPanelSelector = '.tag-panel';
 const tagLinkSelector = '.tag-link';
-const uploaderSelector = '.up-name';
+const uploaderSelectors = [
+	'.up-name',
+	'.staff-name',
+	'.video-staffs-item .info-name',
+];
+const uploaderLinkSelector = '.up-name, .staff-name, .video-staffs-info';
 const bgmTagSelector = '.bgm-tag .tag-link .tag-txt';
 
 /**
@@ -43,16 +84,32 @@ const decorationPattern = /[(（](.*?)[)）]/g;
 // do not use lookbehind pattern like this, firefox does not support it
 // const coveredByPattern = /(?<=covered by).*/i;
 const coveredByPattern = /by\s*(.*)|CV.\s*(.*)/i;
+const bgmDiscoverPattern = /^发现\s*《(.+)》$/;
+const bvidPattern = /^BV[0-9A-Za-z]+$/;
 
 /**
  * symbols that usually used in title to determine artist and track
  */
 const artistLeftSeparators = ['-', '—'];
 const artistRightSeparators = ['/', '／'];
-/**
- * The last track title. Used for detecting new songs.
- */
-let lastVideoTitle: string | null = null;
+
+// Bilibili v1 music partitions (excluding 243 commentary and 244 tutorials)
+const MUSIC_TIDS = new Set([
+	3, 28, 29, 30, 31, 59, 130, 193, 194, 265, 266, 267,
+]);
+// Bilibili v2 music partitions under parent 1003 (excluding 2025 tutorials and 2026 commentary)
+const MUSIC_TID_V2S = new Set([
+	1003, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2027,
+]);
+const EXCLUDED_MUSIC_TIDS = new Set([243, 244]);
+const EXCLUDED_MUSIC_TID_V2S = new Set([2025, 2026]);
+
+const MAX_VIDEO_META_CACHE = 100;
+const VIEW_DETAIL_TIMEOUT_MS = 5000;
+const ERROR_CACHE_TTL_MS = 30000;
+
+let lastSongCacheKey: string | null = null;
+let lastObservedBvid: string | null = null;
 
 /**
  * Object that holds information about song.
@@ -77,8 +134,10 @@ let videoInfo: {
 	bgmTag: null,
 };
 
+const videoMetaCache = new Map<string, CachedVideoMeta>();
+
 /*
-	only scrobbling if the video is tagged '音乐', which means 'music'
+	only scrobbling if the video is categorized as music
 */
 const onlyScrobbleContainsMusicTag = true;
 
@@ -125,29 +184,231 @@ const filterKeyWords = [
 	'ed',
 	'片尾曲',
 	'片头曲',
+	'拜年纪',
 ];
+
+function getBvid(): string | null {
+	const currentURL = Connector.getOriginUrl();
+	if (!currentURL) {
+		return null;
+	}
+
+	const pathMatch = currentURL.match(/\/video\/(BV[0-9A-Za-z]+)/);
+	if (pathMatch) {
+		return pathMatch[1];
+	}
+
+	try {
+		const queryBvid = new URL(currentURL).searchParams.get('bvid');
+		return queryBvid && bvidPattern.test(queryBvid) ? queryBvid : null;
+	} catch {
+		return null;
+	}
+}
+
+function cleanBgmTitle(raw: string | null | undefined): string | null {
+	if (!raw) {
+		return null;
+	}
+	const cleaned = raw
+		.trim()
+		.replace(bgmDiscoverPattern, '$1')
+		.replace(decorationPattern, '')
+		.trim();
+	return cleaned || null;
+}
+
+function extractSpaceId(href: string | null | undefined): string | null {
+	if (!href) {
+		return null;
+	}
+	try {
+		const url = new URL(href, 'https://www.bilibili.com/');
+		if (!url.hostname.includes('space.bilibili.com')) {
+			return null;
+		}
+		const id = url.pathname.split('/').filter(Boolean)[0];
+		return id && /^\d+$/.test(id) ? id : null;
+	} catch {
+		return null;
+	}
+}
+
+function isMetaScrobbleable(meta: CachedVideoMeta): boolean {
+	if (useScrobbleTagFilter) {
+		const isExcludedPartition =
+			(meta.tid !== null && EXCLUDED_MUSIC_TIDS.has(meta.tid)) ||
+			(meta.tidV2 !== null && EXCLUDED_MUSIC_TID_V2S.has(meta.tidV2));
+		if (
+			isExcludedPartition ||
+			meta.tags.some((tag) => isIncludeElems(tag, tagFilterKeyWords))
+		) {
+			return false;
+		}
+	}
+
+	if (onlyScrobbleContainsMusicTag) {
+		const isMusicPartition =
+			(meta.tid !== null && MUSIC_TIDS.has(meta.tid)) ||
+			(meta.tidV2 !== null && MUSIC_TID_V2S.has(meta.tidV2));
+		return isMusicPartition || meta.tags.includes('音乐');
+	}
+
+	return true;
+}
+
+async function loadVideoMeta(
+	bvid: string,
+	entry: CachedVideoMeta,
+): Promise<void> {
+	let lastErr: unknown = null;
+
+	for (let attempt = 0; attempt < 2; attempt++) {
+		const controller = new AbortController();
+		const timeoutId = setTimeout(() => {
+			controller.abort();
+		}, VIEW_DETAIL_TIMEOUT_MS);
+		try {
+			const detailUrl = new URL(
+				'https://api.bilibili.com/x/web-interface/view/detail',
+			);
+			detailUrl.searchParams.set('bvid', bvid);
+			const resp = await fetch(detailUrl.toString(), {
+				credentials: 'include',
+				signal: controller.signal,
+			});
+			if (!resp.ok) {
+				throw new Error(`HTTP ${resp.status}`);
+			}
+			const json = (await resp.json()) as BilibiliViewDetailResponse;
+			const view = json.data?.View;
+			if (json.code !== 0 || !view) {
+				throw new Error(`Bilibili API code ${json.code ?? 'unknown'}`);
+			}
+
+			const rawTags = json.data?.Tags ?? [];
+			const bgmApiTag = rawTags.find(
+				(tag) => tag.tag_type === 'bgm' || Boolean(tag.music_id),
+			);
+
+			entry.title = view.title?.trim() ?? null;
+			entry.uploader = view.owner?.name?.trim() ?? null;
+			entry.uploaderId =
+				typeof view.owner?.mid === 'number'
+					? String(view.owner.mid)
+					: null;
+			entry.tags = rawTags
+				.filter((tag) => tag.tag_type !== 'bgm' && !tag.music_id)
+				.map((tag) => tag.tag_name?.trim() ?? '')
+				.filter(Boolean);
+			entry.bgmTag = cleanBgmTitle(bgmApiTag?.tag_name);
+			entry.tid = typeof view.tid === 'number' ? view.tid : null;
+			entry.tidV2 = typeof view.tid_v2 === 'number' ? view.tid_v2 : null;
+			entry.failedAt = null;
+			entry.status = 'ready';
+
+			if (getBvid() === bvid) {
+				Connector.onStateChanged();
+			}
+			return;
+		} catch (err) {
+			lastErr = err;
+		} finally {
+			clearTimeout(timeoutId);
+		}
+	}
+
+	Util.debugLog(
+		`Failed to fetch video detail for ${bvid}: ${String(lastErr)}`,
+		'warn',
+	);
+	entry.status = 'error';
+	entry.failedAt = Date.now();
+	if (getBvid() === bvid) {
+		Connector.onStateChanged();
+	}
+}
+
+function ensureVideoMeta(bvid: string): CachedVideoMeta {
+	const isNavigatedTo = lastObservedBvid !== bvid;
+	lastObservedBvid = bvid;
+
+	const existing = videoMetaCache.get(bvid);
+	if (existing) {
+		if (
+			existing.status === 'error' &&
+			isNavigatedTo &&
+			existing.failedAt !== null &&
+			Date.now() - existing.failedAt >= ERROR_CACHE_TTL_MS
+		) {
+			existing.status = 'loading';
+			existing.failedAt = null;
+			void loadVideoMeta(bvid, existing);
+		}
+		return existing;
+	}
+
+	if (videoMetaCache.size >= MAX_VIDEO_META_CACHE) {
+		const oldestKey = videoMetaCache.keys().next().value;
+		if (oldestKey) {
+			videoMetaCache.delete(oldestKey);
+		}
+	}
+
+	const entry: CachedVideoMeta = {
+		status: 'loading',
+		failedAt: null,
+		title: null,
+		uploader: null,
+		uploaderId: null,
+		tags: [],
+		bgmTag: null,
+		tid: null,
+		tidV2: null,
+	};
+
+	videoMetaCache.set(bvid, entry);
+	void loadVideoMeta(bvid, entry);
+	return entry;
+}
+
+function getDomTags(): string[] {
+	const tagPanel = document.querySelector(tagPanelSelector);
+	if (!tagPanel) {
+		return [];
+	}
+
+	return Array.from(tagPanel.querySelectorAll(tagLinkSelector))
+		.filter((el) => !el.classList.contains('bgm-link'))
+		.map((el) => (el.textContent || '').trim())
+		.filter(Boolean);
+}
 
 /**
  * get current video info
  */
-function getVideoInfo() {
-	videoInfo.title = Util.getTextFromSelectors(videoTitleSelector) ?? '';
-	videoInfo.upLoader = Util.getTextFromSelectors(uploaderSelector) ?? '';
-
-	const tagPanel = document.querySelector(tagPanelSelector);
-	if (tagPanel) {
-		const tagElements = tagPanel.querySelectorAll(tagLinkSelector);
-		const tags = Array.from(tagElements).map(
-			(tagElement) => tagElement.textContent || '',
-		);
-		videoInfo.tags = tags;
+function getVideoInfo(bvid: string | null): CachedVideoMeta | null {
+	if (!bvid) {
+		lastObservedBvid = null;
 	}
 
-	videoInfo.bgmTag =
-		Util.getTextFromSelectors(bgmTagSelector)?.replace(
-			decorationPattern,
-			'',
-		) ?? null;
+	const meta = bvid ? ensureVideoMeta(bvid) : null;
+
+	if (meta && meta.status === 'ready') {
+		videoInfo.title = meta.title ?? '';
+		videoInfo.upLoader = meta.uploader ?? '';
+		videoInfo.tags = meta.tags;
+		videoInfo.bgmTag = meta.bgmTag;
+	} else {
+		videoInfo.title = Util.getTextFromSelectors(videoTitleSelectors) ?? '';
+		videoInfo.upLoader = Util.getTextFromSelectors(uploaderSelectors) ?? '';
+		videoInfo.tags = getDomTags();
+		videoInfo.bgmTag = cleanBgmTitle(
+			Util.getTextFromSelectors(bgmTagSelector),
+		);
+	}
+
+	return meta;
 }
 
 Connector.playerSelector = PlayerSelector;
@@ -157,12 +418,16 @@ Connector.currentTimeSelector = currentTimeSelector;
 Connector.durationSelector = durationSelector;
 
 // scrobble info is shown beside the video info
-Connector.scrobbleInfoLocationSelector = '.video-info-detail';
+Connector.scrobbleInfoLocationSelector =
+	'.video-info-detail-list, .video-info-detail';
 Connector.scrobbleInfoStyle = {
 	...Connector.scrobbleInfoStyle,
 	fontSize: '13px',
 	fontWeight: '400',
 	marginLeft: '10px',
+	whiteSpace: 'nowrap',
+	overflow: 'hidden',
+	minWidth: '0',
 };
 
 Connector.isPlaying = () => {
@@ -174,30 +439,45 @@ Connector.isPlaying = () => {
 };
 
 // using BV number(BiliBili's video unique identifier) as unique ID
-Connector.getUniqueID = () => {
-	const currentURL = Connector.getOriginUrl();
-	const match = currentURL
-		? currentURL.match(/\/video\/(BV[0-9A-Za-z]+)/)
-		: null;
-	if (match) {
-		const bvNumber = match[1];
-		return bvNumber;
-	}
-	return null;
-};
+Connector.getUniqueID = () => getBvid();
 
 // href is like this: href="//space.bilibili.com/1459104794"
-Connector.getChannelId = () =>
-	new URL(
-		(document.querySelector(uploaderSelector) as HTMLAnchorElement)?.href ??
-			'https://bilibili.com/',
-	).pathname
-		.split('/')
-		.pop();
+Connector.getChannelId = () => {
+	const bvid = getBvid();
+	const meta = bvid ? videoMetaCache.get(bvid) : null;
+	if (meta?.status === 'ready' && meta.uploaderId) {
+		return meta.uploaderId;
+	}
 
-Connector.channelLabelSelector = '.up-name';
+	return extractSpaceId(
+		document
+			.querySelector<HTMLAnchorElement>(uploaderLinkSelector)
+			?.getAttribute('href'),
+	);
+};
+
+Connector.getChannelLabel = () => {
+	const bvid = getBvid();
+	const meta = bvid ? videoMetaCache.get(bvid) : null;
+	if (meta?.status === 'ready' && meta.uploader) {
+		return meta.uploader;
+	}
+
+	return Util.getTextFromSelectors(uploaderSelectors);
+};
 
 Connector.scrobblingDisallowedReason = () => {
+	const bvid = getBvid();
+	const meta = getVideoInfo(bvid);
+
+	if (meta && meta.status === 'loading') {
+		return 'IsLoading';
+	}
+
+	if (meta && meta.status === 'ready') {
+		return isMetaScrobbleable(meta) ? null : 'FilteredTag';
+	}
+
 	const tags = videoInfo.tags;
 
 	if (onlyScrobbleContainsMusicTag) {
@@ -222,23 +502,9 @@ Connector.getArtistTrack = () => {
 	helper functions
 */
 
-/**
- * Check if song is changed.
- * @returns true if new song is playing; false otherwise
- */
-function isNewSongPlaying() {
-	const title = videoInfo.title;
-
-	if (lastVideoTitle !== title) {
-		lastVideoTitle = title;
-		return true;
-	}
-
-	return false;
-}
-
 function resetSongInfo() {
 	songInfo = null;
+	lastSongCacheKey = null;
 }
 
 function resetVideoInfo() {
@@ -251,13 +517,25 @@ function resetVideoInfo() {
 }
 
 /**
- * if the song changed, flash the songInfo object and reset state(useful when change video on the same page)
+ * Recompute songInfo whenever video metadata or tags change (including SPA navigation and async API updates).
  */
 function getSongInfo() {
-	getVideoInfo();
-	if (isNewSongPlaying()) {
+	const bvid = getBvid();
+	const meta = getVideoInfo(bvid);
+
+	if (meta && meta.status === 'loading') {
+		songInfo = null;
+		lastSongCacheKey = null;
+		return;
+	}
+
+	const cacheKey = `${bvid ?? ''}|${videoInfo.title}|${videoInfo.upLoader}|${
+		videoInfo.bgmTag ?? ''
+	}|${videoInfo.tags.join(',')}`;
+
+	if (lastSongCacheKey !== cacheKey) {
+		lastSongCacheKey = cacheKey;
 		try {
-			Connector.resetState();
 			songInfo = grepSongInfo();
 		} catch (err) {
 			const error = err as string;
@@ -483,6 +761,7 @@ function getMatchedTextArray(text: string, pattern: RegExp): string[] {
 	const matchedArray: string[] = [];
 
 	if (pattern.global) {
+		pattern.lastIndex = 0;
 		while ((match = pattern.exec(text)) !== null) {
 			matchedArray.push(match[1]);
 		}
