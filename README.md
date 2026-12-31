@@ -27,6 +27,7 @@ Web Scrobbler helps online music listeners to scrobble their playback history.
 -   [ListenBrainz][ListenBrainz]
 -   [Maloja][Maloja]
 -   [Pleroma][Pleroma]
+-   [Teal.fm][TealFm]
 
 ## Installation
 
@@ -151,6 +152,7 @@ Licensed under the [MIT License][License].
 [ListenBrainz]: https://listenbrainz.org/
 [Maloja]: https://github.com/krateng/maloja
 [Pleroma]: https://pleroma.social/
+[TealFm]: https://teal.fm/
 
 <!-- Wiki pages -->
 
