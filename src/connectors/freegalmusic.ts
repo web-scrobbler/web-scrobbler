@@ -1,21 +1,30 @@
 export {};
 
+const player = '#player-section';
 const filter = MetadataFilter.createFilter({
 	artist: extractPrimaryArtist,
-	track: [removeParody, removeRemaster, replaceSmartQuotes],
+	track: [
+		removeAlternateTitles,
+		MetadataFilter.removeParody,
+		MetadataFilter.removeRemastered,
+		MetadataFilter.removeVersion,
+		MetadataFilter.replaceSmartQuotes,
+	],
 });
 
-Connector.playerSelector = '#player-section';
+Connector.playerSelector = player;
 
-Connector.artistSelector = `${Connector.playerSelector} .fp-message .artist-name`;
+Connector.artistSelector = `${player} .fp-message .artist-name`;
 
-Connector.trackSelector = `${Connector.playerSelector} .fp-message .song-name`;
+Connector.trackSelector = `${player} .fp-message .song-name`;
 
-Connector.trackArtSelector = `${Connector.playerSelector} .album-image img`;
+Connector.trackArtSelector = `${player} .album-image img`;
 
-Connector.currentTimeSelector = `${Connector.playerSelector} .fp-elapsed`;
+Connector.currentTimeSelector = `${player} .fp-elapsed`;
 
-Connector.durationSelector = `${Connector.playerSelector} .fp-duration`;
+Connector.durationSelector = `${player} .fp-duration`;
+
+Connector.isTrackArtDefault = (url) => url?.includes('album-not-available');
 
 Connector.isPlaying = () => Util.hasElementClass('#fp-audio', 'is-playing');
 
@@ -26,14 +35,10 @@ function extractPrimaryArtist(text: string) {
 	return text.split(/(;|((?<!\d),))(?!\s)/)[0];
 }
 
-function removeParody(text: string) {
-	return text.replace(/\s?\((Parody|Lyrical Adaption) of.*\)/i, '');
-}
-
-function removeRemaster(text: string) {
-	return text.replace(/\s?(\(|\[)[\s\w]*Re-?master(ed)?[\s\w]*(\)|\])/gi, '');
-}
-
-function replaceSmartQuotes(text: string) {
-	return text.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"');
+function removeAlternateTitles(text: string) {
+	// some popular songs append Chinese and Japanese translations to English titles
+	return text.replace(
+		/\s?\/\s[\u3041-\u3096\u30A0-\u30FF\u3400-\u4DB5\u4E00-\u9FCB\uF900-\uFA6A]+/g,
+		'',
+	);
 }
