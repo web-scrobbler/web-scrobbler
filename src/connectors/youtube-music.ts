@@ -41,6 +41,7 @@ Connector.onScriptEvent = (event) => {
 		artwork: { src: string; size: string; type: string }[];
 		album: string;
 	};
+	Connector.onStateChanged();
 };
 
 Connector.playerSelector = 'ytmusic-miniplayer, ytmusic-player-bar';
@@ -77,7 +78,9 @@ Connector.getArtistTrack = () => {
 Connector.timeInfoSelector =
 	'ytmusic-miniplayer .time-info, .ytmusic-player-bar.time-info';
 
-Connector.isPlaying = () => mediaInfo.playbackState === 'playing';
+Connector.isPlaying = () =>
+	mediaInfo.playbackState === 'playing' &&
+	Boolean(Connector.getArtistTrack()?.track);
 
 Connector.loveButtonSelector = [
 	'like-button-view-model button[aria-pressed="false"]',
