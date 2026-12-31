@@ -21,6 +21,25 @@ Connector.playerSelector = playerBar;
 
 Connector.artistTrackSelector = `${playerBar} [class*='title']`;
 
+/*
+ * The media session has the same "Artist - Track" text as the page, but in its
+ * artist field. The page text is not reliable: it is empty while the window is
+ * hidden, and it is there twice while a long title scrolls.
+ */
+Connector.getArtistTrack = () => {
+	const mediaSessionInfo = Util.splitArtistTrack(
+		navigator.mediaSession.metadata?.artist,
+		[' - '],
+	);
+	if (mediaSessionInfo.artist && mediaSessionInfo.track) {
+		return mediaSessionInfo;
+	}
+
+	return Util.splitArtistTrack(
+		Util.getTextFromSelectors(Connector.artistTrackSelector),
+	);
+};
+
 Connector.trackArtSelector = `${playerBar} [class*='trackImage'] img[class*='image-image']`;
 
 Connector.playButtonSelector = `${playerBar} button[aria-label='Play'], ${playerBar} button[aria-label='Reproducir']`;
