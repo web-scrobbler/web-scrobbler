@@ -18,7 +18,7 @@ jobs:
     permissions:
       pull-requests: read
     steps:
-      - uses: mheap/github-action-required-labels@v5
+      - uses: mheap/github-action-required-labels@v5.6.0
         with:
           mode: exactly
           count: 1
@@ -37,7 +37,7 @@ jobs:
     permissions:
       pull-requests: read
     steps:
-      - uses: mheap/github-action-required-labels@v5
+      - uses: mheap/github-action-required-labels@v5.6.0
         with:
           mode: exactly
           count: 1
