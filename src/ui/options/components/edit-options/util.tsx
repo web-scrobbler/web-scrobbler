@@ -81,7 +81,7 @@ export function ExportEdits(props: {
 				void downloadEdits(props.editWrapper, props.filename)
 			}
 		>
-			<UploadOutlined />
+			<DownloadOutlined />
 			{t('optionsExportEdited')}
 		</button>
 	);
@@ -106,7 +106,7 @@ export function ExportBlocklist(props: {
 				)
 			}
 		>
-			<UploadOutlined />
+			<DownloadOutlined />
 			{t('optionsExportEdited')}
 		</button>
 	);
@@ -164,7 +164,7 @@ export function ImportBlocklist(props: {
 			class={`${styles.button} ${styles.shiftLeft}`}
 			onClick={() => ref()?.click()}
 		>
-			<DownloadOutlined />
+			<UploadOutlined />
 			{t('optionsImportEdited')}
 			<input
 				hidden={true}
@@ -194,7 +194,7 @@ export function ImportEdits(props: { editWrapper: EditWrapper }) {
 			class={`${styles.button} ${styles.shiftLeft}`}
 			onClick={() => ref()?.click()}
 		>
-			<DownloadOutlined />
+			<UploadOutlined />
 			{t('optionsImportEdited')}
 			<input
 				hidden={true}
