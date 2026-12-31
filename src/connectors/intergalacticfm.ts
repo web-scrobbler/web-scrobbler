@@ -1,8 +1,14 @@
 export {};
 
+// The player also shows records and mixes (as 'Track · Artist') and DJ sets
+const radioTrackSelector =
+	'#player:not(.tmode):not(.bmode):not(.smode) #pTrack';
+
 Connector.playerSelector = '#player';
 
-Connector.artistTrackSelector = '.track-meta > h5';
+Connector.getArtistTrack = () =>
+	Util.splitArtistTrack(Util.getTextFromSelectors(radioTrackSelector), [
+		' ·',
+	]);
 
-Connector.isPlaying = () =>
-	Util.hasElementClass('.vjs-play-control', 'vjs-playing');
+Connector.isPlaying = () => !Util.hasElementClass('#pp', 'play');
