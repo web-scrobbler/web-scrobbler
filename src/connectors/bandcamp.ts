@@ -12,6 +12,17 @@ const VARIOUS_ARTISTS_REGEXP = /variou?s\sartists?/i;
 const SEPARATORS: Separator[] = [' - ', ' | '];
 
 /**
+ * The word before the artist name in each site language. Japanese has none.
+ */
+const BY_PREFIXES: Record<string, string | undefined> = {
+	de: 'von',
+	en: 'by',
+	es: 'de',
+	fr: 'par',
+	pt: 'de',
+};
+
+/**
  * This filter is applied after all page properties are initialized.
  */
 let bandcampFilter = MetadataFilter.createFilter({
@@ -34,6 +45,7 @@ function setupMobileConnector() {
 	bandcampFilter = bandcampFilter.extend(
 		MetadataFilter.createFilter({
 			artist: [removeByPrefix],
+			albumArtist: [removeByPrefix],
 		}),
 	);
 
@@ -498,7 +510,10 @@ function getData(selector: string, attr: string) {
 }
 
 function removeByPrefix(text: string) {
-	return text.replace('by ', '');
+	const prefix = BY_PREFIXES[document.documentElement.lang];
+	return prefix && text.startsWith(`${prefix} `)
+		? text.slice(prefix.length + 1)
+		: text;
 }
 
 /**
