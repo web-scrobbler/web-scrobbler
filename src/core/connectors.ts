@@ -2691,4 +2691,10 @@ export default <ConnectorMeta[]>[
 		js: 'liggr.js',
 		id: 'liggr',
 	},
+	{
+		label: 'dondon.channel',
+		matches: ['*://dondon.channel/*'],
+		js: 'dondon.js',
+		id: 'dondon',
+	},
 ];
