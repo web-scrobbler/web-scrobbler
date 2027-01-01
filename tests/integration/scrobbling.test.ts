@@ -237,4 +237,15 @@ describe('scrobbling a track', () => {
 		expect(run.mode).toBe(ControllerMode.Scrobbled);
 		expect(run.cached).toEqual([ScrobbleStatus.ERROR]);
 	});
+
+	it('keeps the scrobble for a retry when no service is signed in', async () => {
+		const run = await playTrack({});
+
+		expect(run).toEqual({
+			mode: ControllerMode.Err,
+			cached: [ScrobbleStatus.ERROR],
+			requests: [],
+			errors: [],
+		});
+	});
 });

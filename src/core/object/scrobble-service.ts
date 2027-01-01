@@ -11,7 +11,7 @@ import type { ScrobblerSongInfo } from '@/core/scrobbler/base-scrobbler';
 import type ClonedSong from './cloned-song';
 import { debugLog } from '../content/util';
 import scrobbleCache from '../storage/scrobble-cache';
-import { getScrobbleStatus } from '../storage/wrapper';
+import { getScrobbleStatus, ScrobbleStatus } from '../storage/wrapper';
 
 /**
  * Service to handle all scrobbling behavior.
@@ -232,6 +232,17 @@ class ScrobbleService {
 		currentlyPlaying: boolean,
 	): Promise<ServiceCallResult[][]> {
 		debugLog(`Send "scrobble" request: ${this.boundScrobblers.length}`);
+
+		// Nobody is signed in: send nothing, but keep the songs for a retry
+		if (this.boundScrobblers.length === 0) {
+			for (const song of songs) {
+				await scrobbleCache.pushScrobble({
+					song: song.getCloneableData(),
+					status: ScrobbleStatus.ERROR,
+				});
+			}
+			return [];
+		}
 
 		const res = await Promise.all(
 			this.boundScrobblers.map(async (scrobbler) => {
