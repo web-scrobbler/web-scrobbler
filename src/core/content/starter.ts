@@ -72,17 +72,7 @@ async function setupStateListening(): Promise<void> {
 	}
 
 	Util.debugLog('Setting up observer');
-
-	const observeTarget = retrieveObserveTarget();
-	if (observeTarget !== null) {
-		setupObserver(observeTarget);
-	} else {
-		Util.debugLog(
-			`Element '${Connector.playerSelector.toString()}' is missing`,
-			'warn',
-		);
-		setupSecondObserver();
-	}
+	setupObserver();
 }
 
 /**
@@ -99,18 +89,57 @@ function createController(isEnabled: boolean) {
 /**
  * Setup state change observer for a connector.
  *
+ * The element to observe can appear later, and websites can replace it at any
+ * time, so follow changes in the document to always observe the current one.
+ */
+function setupObserver() {
+	const stateObserver = new MutationObserver(Connector.onStateChanged);
+	let observeTarget = retrieveObserveTarget();
+
+	if (observeTarget !== null) {
+		observeState(stateObserver, observeTarget);
+	} else {
+		Util.debugLog(
+			`Element '${Connector.playerSelector?.toString()}' is missing`,
+			'warn',
+		);
+	}
+
+	const documentObserver = new MutationObserver(() => {
+		if (observeTarget?.isConnected) {
+			return;
+		}
+
+		const newTarget = retrieveObserveTarget();
+		if (newTarget === null) {
+			return;
+		}
+
+		observeTarget = newTarget;
+		stateObserver.disconnect();
+		observeState(stateObserver, observeTarget);
+		Connector.onStateChanged();
+	});
+
+	documentObserver.observe(document, {
+		childList: true,
+		subtree: true,
+	});
+}
+
+/**
+ * Start observing an element for state changes.
+ *
+ * @param stateObserver - Observer to be used
  * @param observeTarget - The node to observe for state changes
  */
-function setupObserver(observeTarget: Node) {
-	const observer = new MutationObserver(Connector.onStateChanged);
-	const observerConfig = {
+function observeState(stateObserver: MutationObserver, observeTarget: Node) {
+	stateObserver.observe(observeTarget, {
 		childList: true,
 		subtree: true,
 		attributes: true,
 		characterData: true,
-	};
-
-	observer.observe(observeTarget, observerConfig);
+	});
 
 	Util.debugLog(
 		`Used '${
@@ -118,28 +147,6 @@ function setupObserver(observeTarget: Node) {
 			'errorPlayerSelectorNotDefined'
 		}' to watch changes.`,
 	);
-}
-
-/**
- * Set up backup observer to be used if the main observer target doesn't exist
- */
-function setupSecondObserver() {
-	const playerObserver = new MutationObserver(() => {
-		const observeTarget = retrieveObserveTarget();
-		if (observeTarget !== null) {
-			playerObserver.disconnect();
-			setupObserver(observeTarget);
-			Connector.onStateChanged();
-		}
-	});
-
-	const playerObserverConfig = {
-		childList: true,
-		subtree: true,
-		attributes: false,
-		characterData: false,
-	};
-	playerObserver.observe(document, playerObserverConfig);
 }
 
 /**
