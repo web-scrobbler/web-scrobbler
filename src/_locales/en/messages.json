@@ -428,7 +428,7 @@
         "description": "'Connectors' section"
     },
     "optionsEnableDisableHint": {
-        "message": "Click on the checkbox to enable/disable connectors.",
+        "message": "Choose which sites to scrobble from. Turning all connectors on or off clears your individual selections.",
         "description": "Enable/disable hint"
     },
     "optionsCustomPatternsHint": {
@@ -440,8 +440,8 @@
         "description": "'Supported websites' header"
     },
     "optionsToggle": {
-        "message": "Toggle",
-        "description": "Label of toggle button"
+        "message": "Turn all connectors on or off",
+        "description": "Label of the switch that enables or disables every connector"
     },
     "optionsLoadingConnectorOptions": {
         "message": "Loading connector options...",
@@ -492,7 +492,7 @@
         "description": "Answer #2"
     },
     "faqAnswer2b": {
-        "message": "Use the checkboxes on the options page to disable certain connectors, or the \"Toggle\" checkbox to disable scrobbling globally.",
+        "message": "In the Connectors section of the options page, turn off individual sites or use \"Turn all connectors on or off\". Turning them all back on also enables sites you previously turned off.",
         "description": "Answer #2"
     },
     "faqQuestion3": {
